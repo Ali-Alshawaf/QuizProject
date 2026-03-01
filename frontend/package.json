@@ -10,11 +10,12 @@
   },
   "dependencies": {
     "axios": "^1.6.8",
+    "mammoth": "^1.7.2",
+    "pdfjs-dist": "^3.10.142",
+    "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.22.3",
-    "pdfjs-dist": "^3.10.142",
-    "mammoth": "^1.7.2",
     "tesseract.js": "^4.1.1"
   },
   "devDependencies": {

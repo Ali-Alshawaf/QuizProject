@@ -14,6 +14,11 @@ public interface IQuizGenerationService
 {
     Task<List<Question>> GenerateFromFileAsync(IFormFile file, int quizId, CancellationToken ct = default);
     Task<List<Question>> GenerateFromTextAsync(string subject, int questionCount, string difficulty, int quizId, CancellationToken ct = default);
+    Task<ExtractQuestionResponse> ExtractQuestionAsync(string content, CancellationToken ct = default);
+    Task<ExtractQuestionsResponse> ExtractMultipleQuestionsAsync(string content, CancellationToken ct = default);
+
+    // Extract questions and raw text from an uploaded file without saving to the database
+    Task<ExtractFileResponse> ExtractFromFileAsync(IFormFile file, CancellationToken ct = default);
 }
 
 public class QuizGenerationService : IQuizGenerationService
@@ -91,7 +96,7 @@ public class QuizGenerationService : IQuizGenerationService
         await File.WriteAllTextAsync(debugPath, $"=== FILE: {file.FileName} ===\n{textForModel}\n", ct);
 
         var questions = new List<Question>();
-        string[] prompts = [Prompt1(textForModel), Prompt2(textForModel), Prompt3(textForModel)];
+        var prompts = new[] { Prompt1(textForModel), Prompt2(textForModel), Prompt3(textForModel) };
 
         for (int attempt = 0; attempt < prompts.Length && questions.Count == 0; attempt++)
         {
@@ -110,6 +115,164 @@ public class QuizGenerationService : IQuizGenerationService
         await _db.Questions.AddRangeAsync(questions, ct);
         await _db.SaveChangesAsync(ct);
         return questions;
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // Extract single question from content
+    // ═══════════════════════════════════════════════════════════
+    public async Task<ExtractQuestionResponse> ExtractQuestionAsync(
+        string content, CancellationToken ct)
+    {
+        _logger.LogInformation("=== EXTRACT QUESTION FROM CONTENT ===");
+
+        if (string.IsNullOrWhiteSpace(content))
+            throw new ArgumentException("Content cannot be empty.");
+
+        await PingOpenRouterAsync(ct);
+
+        var prompt = $$"""
+You are an expert quiz creator. Extract ONE single multiple-choice question from the provided content.
+
+The question MUST be:
+1. Clear and well-defined
+2. Have exactly 4 options (A), (B), (C), (D)
+3. Have a correct answer that matches one of the options exactly
+4. Have a brief explanation
+
+CONTENT:
+{{content}}
+
+Return ONLY valid JSON in this exact format (no markdown, no extra text):
+{
+  "QuestionText": "The question here?",
+  "Options": ["A) Option one", "B) Option two", "C) Option three", "D) Option four"],
+  "CorrectAnswer": "A) Option one",
+  "Explanation": "Brief explanation of why this is correct."
+}
+""";
+
+        var raw = await CallOpenRouterAsync(StructModel, prompt, null, false, ct);
+        _logger.LogInformation("Response: {R}", raw[..Math.Min(400, raw.Length)]);
+
+        var question = ParseSingleQuestion(raw);
+        if (question == null)
+            throw new InvalidOperationException("Failed to extract a valid question from the content.");
+
+        return new ExtractQuestionResponse(
+            question.QuestionText!,
+            question.Options!,
+            question.CorrectAnswer!,
+            question.Explanation!);
+    }
+
+    // ═══════════════════════════════════════════════════════════
+    // Extract multiple questions from content
+    // ═══════════════════════════════════════════════════════════
+    public async Task<ExtractQuestionsResponse> ExtractMultipleQuestionsAsync(
+        string content, CancellationToken ct)
+    {
+        _logger.LogInformation("=== EXTRACT MULTIPLE QUESTIONS FROM CONTENT ===");
+
+        if (string.IsNullOrWhiteSpace(content))
+            throw new ArgumentException("Content cannot be empty.");
+
+        await PingOpenRouterAsync(ct);
+
+        var prompt = $$"""
+You are an expert quiz creator. Extract ALL multiple-choice questions from the provided content.
+
+For each question:
+1. The question must be clear and well-defined
+2. There must be exactly 4 options (A), (B), (C), (D)
+3. The correct answer must match one of the options exactly
+4. Include a brief explanation
+
+CONTENT:
+{{content}}
+
+Return ONLY valid JSON in this exact format (no markdown, no extra text):
+[
+  {
+    "QuestionText": "The first question?",
+    "Options": ["A) Option one", "B) Option two", "C) Option three", "D) Option four"],
+    "CorrectAnswer": "A) Option one",
+    "Explanation": "Brief explanation."
+  },
+  {
+    "QuestionText": "The second question?",
+    "Options": ["A) Option one", "B) Option two", "C) Option three", "D) Option four"],
+    "CorrectAnswer": "B) Option two",
+    "Explanation": "Another brief explanation."
+  }
+]
+
+If there is only ONE question, return an array with one object. If there are multiple, return them all.
+""";
+
+        var raw = await CallOpenRouterAsync(StructModel, prompt, null, false, ct);
+        _logger.LogInformation("Response preview: {R}", raw[..Math.Min(400, raw.Length)]);
+
+        var questions = ParseMultipleQuestions(raw);
+        if (questions.Count == 0)
+            throw new InvalidOperationException("Failed to extract any valid questions from the content.");
+
+        return new ExtractQuestionsResponse(
+            questions.Select(q => new ExtractedQuestion(
+                q.QuestionText!,
+                q.Options!,
+                q.CorrectAnswer!,
+                q.Explanation!)).ToList());
+    }
+
+    // ═══════════════════════════════════════════════════════════════════
+    // Extract questions (and text) from an uploaded file/image without saving
+    // ═══════════════════════════════════════════════════════════════════
+    public async Task<ExtractFileResponse> ExtractFromFileAsync(
+        IFormFile file, CancellationToken ct)
+    {
+        if (file is null || file.Length == 0)
+            throw new ArgumentException("File must be provided.");
+
+        _logger.LogInformation("=== FILE EXTRACT PREVIEW: {F} ({S} bytes) ===", file.FileName, file.Length);
+
+        await PingOpenRouterAsync(ct);
+
+        var (rawText, isImage) = await ExtractAsync(file, ct);
+        _logger.LogInformation("Extracted {C} chars  isImage={I}", rawText.Length, isImage);
+        _logger.LogInformation("Preview: {P}", rawText[..Math.Min(400, rawText.Length)]);
+
+        var userText = isImage ? null : rawText;
+
+        var textForModel = isImage
+            ? await CallOpenRouterAsync(OcrModel,
+                "Extract ALL text from this image exactly as written. Include every question, option, and answer.",
+                rawText, true, ct)
+            : rawText;
+
+        var debugPath = Path.Combine(Path.GetTempPath(), "quiz_debug.txt");
+        await File.WriteAllTextAsync(debugPath, $"=== PREVIEW FILE: {file.FileName} ===\n{textForModel}\n", ct);
+
+        List<RawQuestion> questions = new();
+        var prompts = new[] { Prompt1(textForModel), Prompt2(textForModel), Prompt3(textForModel) };
+
+        for (int attempt = 0; attempt < prompts.Length && questions.Count == 0; attempt++)
+        {
+            _logger.LogInformation("Preview attempt {A}...", attempt + 1);
+            var raw = await CallOpenRouterAsync(StructModel, prompts[attempt], null, false, ct);
+            await File.AppendAllTextAsync(debugPath, $"\n=== ATTEMPT {attempt+1} ===\n{raw}\n", ct);
+            _logger.LogInformation("Response preview: {R}", raw[..Math.Min(800, raw.Length)]);
+            questions = ParseMultipleQuestions(raw);
+            _logger.LogInformation("Attempt {A}: {N} valid questions", attempt + 1, questions.Count);
+        }
+
+        if (questions.Count == 0)
+            throw new InvalidOperationException(
+                $"No valid questions extracted from file. Debug file: {debugPath}");
+
+        return new ExtractFileResponse(
+            userText,
+            questions.Select(q => new ExtractedQuestion(
+                q.QuestionText!, q.Options!, q.CorrectAnswer!, q.Explanation!)).ToList());
     }
 
     // ═══════════════════════════════════════════════════════════
@@ -375,7 +538,7 @@ TEXT: {{text[..Math.Min(2000, text.Length)]}}
     private List<Question> ParseAndValidate(string raw, int quizId)
     {
         var json = StripToArray(raw);
-        if (string.IsNullOrWhiteSpace(json)) { _logger.LogWarning("No JSON array found"); return []; }
+        if (string.IsNullOrWhiteSpace(json)) { _logger.LogWarning("No JSON array found"); return new List<Question>(); }
 
         List<RawQuestion> items;
         try
@@ -386,7 +549,7 @@ TEXT: {{text[..Math.Min(2000, text.Length)]}}
         catch (JsonException ex)
         {
             _logger.LogError("JSON parse error: {E}", ex.Message);
-            return [];
+            return new List<Question>();
         }
 
         var valid = new List<Question>();
@@ -410,6 +573,72 @@ TEXT: {{text[..Math.Min(2000, text.Length)]}}
                 Explanation   = (q.Explanation ?? "See correct answer.").Trim(),
                 OrderIndex    = valid.Count
             });
+        }
+        return valid;
+    }
+
+    private RawQuestion? ParseSingleQuestion(string raw)
+    {
+        var json = raw.Trim();
+        if (json.StartsWith("```"))
+        {
+            var nl = json.IndexOf('\n');
+            var end = json.LastIndexOf("```");
+            if (nl >= 0 && end > nl) json = json[(nl + 1)..end].Trim();
+        }
+
+        try
+        {
+            var item = JsonSerializer.Deserialize<RawQuestion>(json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+
+            if (item == null) return null;
+
+            var q = AutoFix(item);
+            var issues = GetIssues(q);
+            if (issues.Count > 0)
+            {
+                _logger.LogWarning("Single question validation issues: {Issues}", string.Join("|", issues));
+                return null;
+            }
+
+            return q;
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError("JSON parse error: {E}", ex.Message);
+            return null;
+        }
+    }
+
+    private List<RawQuestion> ParseMultipleQuestions(string raw)
+    {
+        var json = StripToArray(raw);
+        if (string.IsNullOrWhiteSpace(json)) { _logger.LogWarning("No JSON array found for multiple questions"); return new List<RawQuestion>(); }
+
+        List<RawQuestion> items;
+        try
+        {
+            items = JsonSerializer.Deserialize<List<RawQuestion>>(json,
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogError("JSON parse error for multiple questions: {E}", ex.Message);
+            return new();
+        }
+
+        var valid = new List<RawQuestion>();
+        foreach (var (item, idx) in items.Select((x, i) => (x, i)))
+        {
+            var q = AutoFix(item);
+            var issues = GetIssues(q);
+            if (issues.Count > 0)
+            {
+                _logger.LogWarning("Q{I} SKIP [{Issues}]", idx, string.Join("|", issues));
+                continue;
+            }
+            valid.Add(q);
         }
         return valid;
     }

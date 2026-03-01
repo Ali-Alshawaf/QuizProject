@@ -102,7 +102,7 @@ export default function QuizzesPage() {
               {/* Actions */}
               <div style={{ display: 'flex', gap: '.5rem', marginTop: '.25rem' }}>
                 <button className="btn btn-primary" style={{ flex: 1, fontSize: '.85rem', padding: '.55rem' }}
-                  onClick={() => navigate(`/quiz/${quiz.id}`)}>
+                  onClick={() => navigate(`/quiz/details/${quiz.id}`)}>
                   {tr.takeQuiz}
                 </button>
                 <button className="btn btn-ghost" style={{ fontSize: '.82rem', padding: '.55rem .75rem' }}

@@ -1,5 +1,7 @@
-import { useState, useRef, ChangeEvent, KeyboardEvent } from 'react';
+import { useState, useRef, ChangeEvent, KeyboardEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import LoginModal from '../components/LoginModal';
+import RegisterModal from '../components/RegisterModal';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
@@ -13,6 +15,9 @@ export default function ChatPage() {
   const { lang, isRtl }     = useLang();
   const tr                  = useT(lang);
   const navigate            = useNavigate();
+
+  const [showLogin, setShowLogin] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
   const fileInputRef        = useRef<HTMLInputElement>(null);
 
   const [subject, setSubject]       = useState('');
@@ -30,53 +35,6 @@ export default function ChatPage() {
   const charCount = subject.length;
   const MAX       = 500;
 
-  // attempt to pull plain text from the uploaded file using browser APIs
-  const extractTextFromFile = async (file: File): Promise<string | null> => {
-    const name = file.name.toLowerCase();
-    const ext = name.split('.').pop() || '';
-
-    try {
-      if (ext === 'pdf') {
-        // pdfjs currently has no TS declarations in this repo
-        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-        // @ts-ignore
-        const pdfjsLib = await import('pdfjs-dist/build/pdf');
-        // worker location (cdn) – works with vite
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          `https://cdnjs.cloudflare.com/ajax/libs/pdf.js/${pdfjsLib.version}/pdf.worker.min.js`;
-        const arrayBuffer = await file.arrayBuffer();
-        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-        let text = '';
-        for (let i = 1; i <= pdf.numPages; i++) {
-          const page = await pdf.getPage(i);
-          const content = await page.getTextContent();
-          const pageText = content.items.map((it: any) => ('str' in it ? it.str : '')).join(' ');
-          text += pageText + '\n\n';
-        }
-        return text;
-      }
-
-      if (ext === 'docx' || ext === 'doc') {
-        const mammoth = await import('mammoth');
-        const arrayBuffer = await file.arrayBuffer();
-        const result = await mammoth.extractRawText({ arrayBuffer });
-        return result.value;
-      }
-
-      if (['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'].includes(ext)) {
-        const Tesseract = await import('tesseract.js');
-        const { data } = await Tesseract.recognize(file, 'eng');
-        return data.text;
-      }
-
-      if (ext === 'txt') {
-        return await file.text();
-      }
-    } catch (err) {
-      console.error('failed to extract text from file', err);
-    }
-    return null;
-  };
 
   const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -87,8 +45,12 @@ export default function ChatPage() {
       if (!subject) setSubject(f.name.replace(/\.[^/.]+$/, ''));
       setExtracting(true);
       try {
-        const txt = await extractTextFromFile(f);
-        if (txt) setExtractedText(txt);
+        const fd = new FormData();
+        fd.append('file', f);
+        const res = await quizApi.extractFromFile(fd);
+        if (res.extractedText) setExtractedText(res.extractedText);
+      } catch (err) {
+        console.error('preview extraction failed', err);
       } finally {
         setExtracting(false);
       }
@@ -103,25 +65,13 @@ export default function ChatPage() {
       let res: { id: number; questionCount: number };
 
       if (file) {
-        if (extractedText) {
-          // we've already pulled the file's text on the client
-          res = await quizApi.generateFromText({
-            subject: extractedText,
-            title: subject.trim() || file.name.replace(/\.[^/.]+$/, ''),
-            questionCount,
-            difficulty,
-            timeLimitSeconds: timeLimit ? parseInt(timeLimit) * 60 : undefined,
-            isPublic: false,
-          });
-        } else {
-          // fallback to original upload path
-          const fd = new FormData();
-          fd.append('file', file);
-          fd.append('title', subject.trim() || file.name.replace(/\.[^/.]+$/, ''));
-          if (timeLimit) fd.append('timeLimitSeconds', String(parseInt(timeLimit) * 60));
-          fd.append('isPublic', 'false');
-          res = await quizApi.generateFromFile(fd);
-        }
+        // always upload the file; the server will handle extraction and ignore questionCount
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('title', subject.trim() || file.name.replace(/\.[^/.]+$/, ''));
+        if (timeLimit) fd.append('timeLimitSeconds', String(parseInt(timeLimit) * 60));
+        fd.append('isPublic', 'false');
+        res = await quizApi.generateFromFile(fd);
       } else {
         res = await quizApi.generateFromText({
           subject: subject.trim(),
@@ -145,6 +95,19 @@ export default function ChatPage() {
   const handleKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleSubmit();
   };
+
+
+  // custom events allow switching between modals without navigating
+  useEffect(() => {
+    const openLogin = () => { setShowLogin(true); };
+    const openRegister = () => { setShowRegister(true); };
+    window.addEventListener('open-login', openLogin as any);
+    window.addEventListener('open-register', openRegister as any);
+    return () => {
+      window.removeEventListener('open-login', openLogin as any);
+      window.removeEventListener('open-register', openRegister as any);
+    };
+  }, [navigate]);
 
   // Generating screen
   if (loading) {
@@ -180,7 +143,10 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="chat-wrap" dir={isRtl ? 'rtl' : 'ltr'}>
+    <>
+      <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />
+      <RegisterModal isOpen={showRegister} onClose={() => setShowRegister(false)} />
+      <div className="chat-wrap" dir={isRtl ? 'rtl' : 'ltr'}>
       {/* Hero text */}
       <div style={{ textAlign: 'center', marginBottom: '2rem', animation: 'fadeUp .5s ease both' }}>
         <h1 style={{ fontWeight: 800, fontSize: 'clamp(1.6rem, 4vw, 2.5rem)',
@@ -193,7 +159,8 @@ export default function ChatPage() {
       </div>
 
       {/* Main chat card */}
-      <div className="chat-card" style={{ width: '100%', maxWidth: 720 }}>
+      <div className="ai-border-wrapper" tabIndex={-1}>
+        <div className="chat-card" style={{ width: '100%', maxWidth: 720 }}>
         {/* Textarea */}
         <textarea
           className="chat-textarea"
@@ -202,7 +169,6 @@ export default function ChatPage() {
           maxLength={MAX}
           onChange={e => setSubject(e.target.value)}
           onKeyDown={handleKey}
-          disabled={!isAuthenticated}
           dir={isRtl ? 'rtl' : 'ltr'}
         />
 
@@ -260,65 +226,58 @@ export default function ChatPage() {
 
         {/* Toolbar */}
         <div className="chat-toolbar">
-          {isAuthenticated ? (
-            <>
-              <div className="toolbar-left">
-                {/* Create button */}
-                <button
-                  className="btn btn-primary"
-                  style={{ gap: '.5rem', padding: '.6rem 1.4rem', fontSize: '.9rem' }}
-                  onClick={handleSubmit}
-                  disabled={loading || (!subject.trim() && !file)}
-                >
-                  <span style={{ fontSize: '1rem' }}>✦</span>
-                  {tr.createQuiz}
-                </button>
-              </div>
-
-              <div className="toolbar-right" style={{alignItems:'center'}}>
-                {/* Microphone (stub) */}
-                <button className="btn-icon" title={lang === 'ar' ? 'ميكروفون' : 'Microphone'}
-                  onClick={() => console.log('mic')}>🎤</button>
-
-                {/* File attach */}
-                <input
-                  ref={fileInputRef} type="file"
-                  accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg,.webp"
-                  style={{ display: 'none' }} onChange={handleFile}
-                />
-                <button className="btn-icon" title={tr.attachFile}
-                  onClick={() => fileInputRef.current?.click()}>
-                  📎
-                </button>
-                {/* Image upload */}
-                <button className="btn-icon" title={lang === 'ar' ? 'رفع صورة' : 'Upload image'}
-                  onClick={() => {
-                    if (fileInputRef.current) {
-                      fileInputRef.current.accept = '.png,.jpg,.jpeg,.webp';
-                      fileInputRef.current.click();
-                      fileInputRef.current.accept = '.pdf,.docx,.doc,.txt,.png,.jpg,.jpeg,.webp';
-                    }
-                  }}>
-                  🖼️
-                </button>
-                {/* Char counter */}
-                <span style={{ fontSize: '.75rem', color: charCount > MAX * .8 ? 'var(--warn)' : 'var(--muted2)',
-                  fontWeight: 500, minWidth: 45, textAlign: 'end' }}>
-                  {charCount}/{MAX}
-                </span>
-              </div>
-            </>
-          ) : (
-            /* Login gate */
-            <div className="login-gate" style={{ width: '100%' }}>
-              <p style={{ color: 'var(--muted)', marginBottom: '1rem', fontSize: '.9rem' }}>
-                🔒 {tr.loginToChat}
-              </p>
-              <a href="/login" className="btn btn-primary" style={{ display: 'inline-flex' }}>
-                {tr.loginBtn}
-              </a>
+            <div className="toolbar-left">
+              {/* Create button */}
+              <button
+                className="btn btn-primary"
+                style={{ gap: '.5rem', padding: '.6rem 1.4rem', fontSize: '.9rem' }}
+                onClick={() => {
+                  if (!isAuthenticated) {
+                    setShowLogin(true);
+                  } else {
+                    handleSubmit();
+                  }
+                }}
+                disabled={loading || (!subject.trim() && !file)}
+              >
+                <span style={{ fontSize: '1rem' }}>✦</span>
+                {tr.createQuiz}
+              </button>
             </div>
-          )}
+
+            <div className="toolbar-right" style={{alignItems:'center'}}>
+              {/* Microphone (stub) */}
+              {/* <button className="btn-icon" title={lang === 'ar' ? 'ميكروفون' : 'Microphone'}
+                onClick={() => console.log('mic')}>🎤</button> */}
+
+              {/* File attach */}
+              <input
+                ref={fileInputRef} type="file"
+                accept=".pdf,.docx,.doc,.txt,.png,.jpg,.jpeg,.webp"
+                style={{ display: 'none' }} onChange={handleFile}
+              />
+              <button className="btn-icon" title={tr.attachFile}
+                onClick={() => fileInputRef.current?.click()}>
+                📎
+              </button>
+              {/* Image upload */}
+              <button className="btn-icon" title={lang === 'ar' ? 'رفع صورة' : 'Upload image'}
+                onClick={() => {
+                  if (fileInputRef.current) {
+                    fileInputRef.current.accept = '.png,.jpg,.jpeg,.webp';
+                    fileInputRef.current.click();
+                    fileInputRef.current.accept = '.pdf,.docx,.doc,.txt,.png,.jpg,.jpeg,.webp';
+                  }
+                }}>
+                🖼️
+              </button>
+              {/* Char counter */}
+              <span style={{ fontSize: '.75rem', color: charCount > MAX * .8 ? 'var(--warn)' : 'var(--muted2)',
+                fontWeight: 500, minWidth: 45, textAlign: 'end' }}>
+                {charCount}/{MAX}
+              </span>
+            </div>
+        </div>
         </div>
       </div>
 
@@ -331,5 +290,6 @@ export default function ChatPage() {
         </p>
       )}
     </div>
+  </>
   );
 }

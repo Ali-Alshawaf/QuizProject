@@ -121,6 +121,25 @@ public class QuizController : ControllerBase
         }
     }
 
+    // ── POST /api/quizzes/extract-question  (extract single question from content) ─────────────────────
+    [HttpPost("extract-question")]
+    public async Task<IActionResult> ExtractQuestion([FromBody] ExtractQuestionRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Content))
+            return BadRequest(new { message = "Content is required." });
+
+        try
+        {
+            var question = await _gen.ExtractQuestionAsync(req.Content);
+            return Ok(question);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Question extraction failed");
+            return StatusCode(500, new { message = ex.Message });
+        }
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -129,5 +148,42 @@ public class QuizController : ControllerBase
         _db.Quizzes.Remove(quiz);
         await _db.SaveChangesAsync();
         return NoContent();
+    }
+
+
+    // ── POST /api/quizzes/extract-questions ─────────────────────
+    [HttpPost("extract-questions")]
+    public async Task<IActionResult> ExtractQuestions([FromBody] ExtractQuestionRequest req)
+    {
+        try
+        {
+            var parsed = await _gen.ExtractMultipleQuestionsAsync(req.Content);
+            return Ok(parsed);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Extract questions failed");
+            return StatusCode(500, new { message = ex.Message });
+        }
+    }
+
+    // ── POST /api/quizzes/extract-file ───────────────────────────
+    [HttpPost("extract-file")]
+    [RequestSizeLimit(20_000_000)]
+    public async Task<IActionResult> ExtractFile([FromForm] ExtractFromFileRequest req)
+    {
+        if (req.File is null || req.File.Length == 0)
+            return BadRequest(new { message = "No file uploaded." });
+
+        try
+        {
+            var result = await _gen.ExtractFromFileAsync(req.File);
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "File extract failed");
+            return StatusCode(500, new { message = ex.Message });
+        }
     }
 }

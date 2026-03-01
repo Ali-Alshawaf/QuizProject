@@ -29,6 +29,39 @@ public class GenerateFromTextRequest
     public bool IsPublic { get; set; } = false;
 }
 
+// Extract single question from content
+public class ExtractQuestionRequest
+{
+    public string Content { get; set; } = "";
+}
+
+public record ExtractQuestionResponse(
+    string Question,
+    List<string> Options,
+    string CorrectAnswer,
+    string Explanation);
+
+// Extract multiple questions from content
+public record ExtractQuestionsResponse(
+    List<ExtractedQuestion> Questions);
+
+// Request used when uploading a file for extraction (no quiz creation)
+public class ExtractFromFileRequest
+{
+    public IFormFile File { get; set; } = null!;
+}
+
+// Response returned when a file is sent for extraction
+public record ExtractFileResponse(
+    string? ExtractedText,
+    List<ExtractedQuestion> Questions);
+
+public record ExtractedQuestion(
+    string QuestionText,
+    List<string> Options,
+    string CorrectAnswer,
+    string Explanation);
+
 public record QuizSummaryDto(int Id, string Title, string? Description,
     int QuestionCount, int? TimeLimitSeconds, bool IsPublic, DateTime CreatedAt);
 

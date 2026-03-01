@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
+import { useEffect } from 'react';
 
 export function Navbar() {
   const { user, logout, isAuthenticated } = useAuth();
@@ -10,7 +11,18 @@ export function Navbar() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const handleLogout = () => { logout(); navigate('/login'); };
+  const handleLogout = () => { logout(); navigate('/'); };
+
+  useEffect(() => {
+    const onScroll = () => {
+      const hdr = document.querySelector('.header');
+      if (!hdr) return;
+      if (window.scrollY > 10) hdr.classList.add('scrolled');
+      else hdr.classList.remove('scrolled');
+    };
+    window.addEventListener('scroll', onScroll);
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
@@ -26,13 +38,16 @@ export function Navbar() {
 
         {/* Nav links */}
         <nav className="header-nav">
+            <Link to="/" className={`nav-link ${isActive('/') ? 'active' : ''}`}>{tr.chat}</Link>
+            <Link to="/about" className={`nav-link ${isActive('/about') ? 'active' : ''}`}>{tr.about}</Link>
+            <Link to="/contact" className={`nav-link ${isActive('/contact') ? 'active' : ''}`}>{tr.contact}</Link>
           {isAuthenticated && (
             <>
-              <Link to="/chat" className={`nav-link ${isActive('/chat') ? 'active' : ''}`}>
+              {/* <Link to="/chat" className={`nav-link ${isActive('/chat') ? 'active' : ''}`}>
                 <span>💬</span> {tr.chat}
-              </Link>
+              </Link> */}
               <Link to="/quizzes" className={`nav-link ${isActive('/quizzes') ? 'active' : ''}`}>
-                <span>📚</span> {tr.myQuizzes}
+                {/* <span>📚</span> {tr.myQuizzes} */}{tr.myQuizzes}
               </Link>
             </>
           )}
@@ -58,12 +73,14 @@ export function Navbar() {
             </>
           ) : (
             <>
-              <Link to="/login" className="btn btn-ghost" style={{ padding: '.4rem .9rem', fontSize: '.8rem' }}>
+              <button className="btn btn-ghost" style={{ padding: '.4rem .9rem', fontSize: '.8rem' }}
+                onClick={() => window.dispatchEvent(new CustomEvent('open-login'))}>
                 {tr.login}
-              </Link>
-              <Link to="/register" className="btn btn-primary" style={{ padding: '.4rem .9rem', fontSize: '.8rem' }}>
+              </button>
+              <button className="btn btn-primary" style={{ padding: '.4rem .9rem', fontSize: '.8rem' }}
+                onClick={() => window.dispatchEvent(new CustomEvent('open-register'))}>
                 {tr.signup}
-              </Link>
+              </button>
             </>
           )}
         </div>

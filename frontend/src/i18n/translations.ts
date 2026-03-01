@@ -5,6 +5,8 @@ export const t = {
     // Nav
     appName: 'QuizAI',
     chat: 'Chat',
+    about: 'About',
+    contact: 'Contact',
     myQuizzes: 'My Quizzes',
     login: 'Login',
     signup: 'Sign Up',
@@ -115,6 +117,8 @@ export const t = {
   ar: {
     appName: 'كويز AI',
     chat: 'المحادثة',
+    about: 'نبذة عنا',
+    contact: 'تواصل',
     myQuizzes: 'اختباراتي',
     login: 'تسجيل الدخول',
     signup: 'إنشاء حساب',

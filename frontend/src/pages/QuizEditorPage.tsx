@@ -4,6 +4,7 @@ import axios from 'axios';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import { quizApi } from '../services/api';
+import AddQuestionModal from '../components/AddQuestionModal';
 import type { QuizDetail, Question } from '../types';
 
 // We need to extend api to support PATCH — let's call it via axios directly
@@ -31,6 +32,7 @@ export default function QuizEditorPage() {
   const [loading, setLoading]     = useState(true);
   const [saving, setSaving]       = useState(false);
   const [error, setError]         = useState('');
+  const [showAddModal, setShowAddModal] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -65,18 +67,12 @@ export default function QuizEditorPage() {
     setQuestions(prev => prev.filter((_, i) => i !== idx));
   };
 
+  const addQuestionFromModal = (question: Question) => {
+    setQuestions(prev => [...prev, { ...question, orderIndex: prev.length }]);
+  };
+
   const addQuestion = () => {
-    const blank: Question = {
-      id: Date.now(), // temp id
-      questionText: '',
-      options: ['A) ', 'B) ', 'C) ', 'D) '],
-      correctAnswer: 'A) ',
-      explanation: '',
-      orderIndex: questions.length,
-    };
-    setQuestions(prev => [...prev, blank]);
-    setEditIdx(questions.length);
-    setEditQ(blank);
+    setShowAddModal(true);
   };
 
   const handleSave = async () => {
@@ -97,11 +93,11 @@ export default function QuizEditorPage() {
           orderIndex: i,
         })),
       });
-      navigate(`/quiz/${id}`);
+      navigate(`/quiz/details/${id}`);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.status === 404) {
         // Endpoint may not exist yet — just navigate
-        navigate(`/quiz/${id}`);
+        navigate(`/quiz/details/${id}`);
       } else {
         setError(tr.errGeneral);
       }
@@ -253,6 +249,14 @@ export default function QuizEditorPage() {
           {saving ? <><span className="spinner-sm" style={{ marginInlineEnd: '.5rem' }} /> {tr.save}…</> : `✓ ${tr.saveAndStart}`}
         </button>
       </div>
+
+      {/* Add Question Modal */}
+      <AddQuestionModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onAdd={addQuestionFromModal}
+        questionCount={questions.length}
+      />
     </div>
   );
 }

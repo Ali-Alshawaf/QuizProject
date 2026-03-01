@@ -32,6 +32,36 @@ export const quizApi = {
       '/quizzes/generate-text', body, { timeout: 600_000 }
     ).then(r => r.data),
 
+  extractQuestion: (body: { content: string }) =>
+    api.post<{
+      question: string;
+      options: string[];
+      correctAnswer: string;
+      explanation: string;
+    }>('/quizzes/extract-question', body, { timeout: 60_000 }).then(r => r.data),
+
+  extractQuestions: (body: { content: string }) =>
+    api.post<{
+      questions: Array<{
+        questionText: string;
+        options: string[];
+        correctAnswer: string;
+        explanation: string;
+      }>;
+    }>('/quizzes/extract-questions', body, { timeout: 60_000 }).then(r => r.data),
+  extractFromFile: (fd: FormData) =>
+    api.post<{
+      extractedText?: string;
+      questions: Array<{
+        questionText: string;
+        options: string[];
+        correctAnswer: string;
+        explanation: string;
+      }>;
+    }>(
+      '/quizzes/extract-file', fd,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600_000 }
+    ).then(r => r.data),
   delete: (id: number) => api.delete(`/quizzes/${id}`),
 };
 

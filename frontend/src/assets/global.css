@@ -93,14 +93,19 @@ a:hover { text-decoration: underline; }
 
 /* ── Header ─────────────────────────────────────────────────────── */
 .header {
-  background: rgba(255,255,255,.92);
+  /* background: transparent; */
   backdrop-filter: blur(16px);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid transparent;
   height: 60px;
   position: sticky;
   top: 0;
   z-index: 200;
   flex-shrink: 0;
+  transition: background .3s, border-color .3s;
+}
+.header.scrolled {
+  background: #fff;
+  border-color: var(--border);
 }
 
 .header-inner {
@@ -151,7 +156,20 @@ a:hover { text-decoration: underline; }
   font-family: var(--font);
 }
 .nav-link:hover { background: var(--surface2); color: var(--text); text-decoration: none; }
-.nav-link.active { background: var(--green-100); color: var(--green-700); font-weight: 600; }
+.nav-link { position: relative; }
+.nav-link.active {
+  color: var(--accent2);
+  font-weight: 600;
+}
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 2px;
+  background: var(--accent2);
+}
 
 .header-actions {
   display: flex; align-items: center; gap: .5rem;
@@ -281,6 +299,26 @@ select.input { cursor: pointer; }
 .container-wide { max-width: 1200px; margin: 0 auto; }
 .container-sm { max-width: 480px; margin: 0 auto; }
 
+/* ── Modal overlay ───────────────────────────────────────────────── */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.4);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1001;
+}
+.link-button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+
 /* ── Chat input ──────────────────────────────────────────────────── */
 .chat-wrap {
   min-height: calc(100vh - 60px);
@@ -300,7 +338,7 @@ select.input { cursor: pointer; }
   max-width: 720px;
   padding: 2.5px; /* border thickness */
   border-radius: var(--radius-xl);
-  background: linear-gradient(160deg, #f3e8ff, #ffedd5, #fff5f7, #f3e8ff);
+  background: linear-gradient(160deg, #f3e8ff, #ffffff, #914856, #785899);
   background-size: 300% 300%;
   animation: moveGradient 5s ease infinite;
   box-shadow: 0 20px 50px rgba(0,0,0,0.05);
@@ -451,15 +489,6 @@ select.input { cursor: pointer; }
 
 /* ── Language toggle ─────────────────────────────────────────────── */
 .lang-btn {
-
-.chat-card:hover {
-  border-color: var(--accent);
-  box-shadow: 0 24px 72px rgba(0,0,0,.15);
-}
-
-.chat-card:focus-within {
-  border-color: var(--accent);
-}
   display: inline-flex; align-items: center; gap: .3rem;
   background: var(--surface2); border: 1.5px solid var(--border);
   border-radius: 10px; padding: .35rem .75rem;

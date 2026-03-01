@@ -2,13 +2,14 @@ import { useState, useCallback, useEffect, useRef } from 'react';
 import { useCountdown } from '../hooks/useCountdown';
 import { TimerBar } from './TimerBar';
 import { ReviewPage } from './ReviewPage';
+import ShareQuizModal from './ShareQuizModal';
 import { attemptApi } from '../services/api';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import type { QuizDetail, Answers, AttemptResult } from '../types';
 
 export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
-  const { questions, timeLimitSeconds, title } = quiz;
+  const { questions, timeLimitSeconds, title, id } = quiz;
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
 
@@ -18,6 +19,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
   const [startTime, setStartTime]   = useState(0);
   const [result, setResult]         = useState<AttemptResult | null>(null);
   const [error, setError]           = useState('');
+  const [showShareModal, setShowShareModal] = useState(false);
   const containerRef                = useRef<HTMLDivElement>(null);
 
   const enterFS = () => (containerRef.current ?? document.documentElement).requestFullscreen?.();
@@ -118,7 +120,16 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
         </div>
         <button className="btn btn-primary" style={{ width: '100%', padding: '.85rem', fontSize: '1rem' }}
           onClick={handleStart}>{tr.startQuiz} →</button>
+        <button className="btn btn-soft" style={{ width: '100%', padding: '.85rem', fontSize: '1rem', marginTop: '.75rem' }}
+          onClick={() => setShowShareModal(true)}>🔗 {lang === 'ar' ? 'مشاركة' : 'Share'}</button>
       </div>
+      {/* Share modal available even in intro */}
+      <ShareQuizModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        quizId={id}
+        quizTitle={title}
+      />
     </div>
   );
 
@@ -213,6 +224,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
           }
         </div>
       </div>
+
     </div>
   );
 }
