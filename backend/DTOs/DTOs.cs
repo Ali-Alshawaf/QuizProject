@@ -1,0 +1,92 @@
+namespace QuizPlatform.API.DTOs;
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+public record RegisterRequest(string Email, string Password, string DisplayName);
+public record LoginRequest(string Email, string Password);
+public record AuthResponse(string Token, string Email, string DisplayName, string Role);
+
+// ── Quiz ──────────────────────────────────────────────────────────────────────
+
+// File upload generation
+public class GenerateQuizRequest
+{
+    public IFormFile File { get; set; } = null!;
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public int? TimeLimitSeconds { get; set; }
+    public bool IsPublic { get; set; } = false;
+}
+
+// Text / subject generation (new)
+public class GenerateFromTextRequest
+{
+    public string Subject { get; set; } = "";
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public int QuestionCount { get; set; } = 10;
+    public string Difficulty { get; set; } = "medium"; // easy | medium | hard
+    public int? TimeLimitSeconds { get; set; }
+    public bool IsPublic { get; set; } = false;
+}
+
+public record QuizSummaryDto(int Id, string Title, string? Description,
+    int QuestionCount, int? TimeLimitSeconds, bool IsPublic, DateTime CreatedAt);
+
+public record QuizDetailDto(int Id, string Title, string? Description,
+    int? TimeLimitSeconds, bool IsPublic, List<QuestionDto> Questions);
+
+public record QuestionDto(int Id, string QuestionText, List<string> Options,
+    string CorrectAnswer, string Explanation, int OrderIndex);
+
+// Raw LLM parse shape
+public record QuestionParseDto(
+    string? QuestionText,
+    List<string>? Options,
+    string? CorrectAnswer,
+    string? Explanation)
+{
+    public QuestionParseDto() : this(null, null, null, null) { }
+}
+
+// ── Attempt ───────────────────────────────────────────────────────────────────
+public class SubmitAttemptRequest
+{
+    public int QuizId { get; set; }
+    public int TimeTakenSeconds { get; set; }
+    public List<AnswerSubmission> Answers { get; set; } = new();
+}
+
+public record AnswerSubmission(int QuestionId, string? SelectedAnswer);
+
+public record AttemptResultDto(int AttemptId, decimal Score, int Correct,
+    int Total, List<AnswerReviewDto> Review);
+
+public record AnswerReviewDto(int QuestionId, string QuestionText,
+    List<string> Options, string? SelectedAnswer, string CorrectAnswer,
+    bool IsCorrect, string Explanation);
+
+// Ollama
+public class OllamaGenerateResponse
+{
+    public string? Response { get; set; }
+    public string? Error    { get; set; }
+}
+
+// Edit quiz request
+public class EditQuizRequest
+{
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+    public int? TimeLimitSeconds { get; set; }
+    public List<EditQuestionDto> Questions { get; set; } = new();
+}
+
+public class EditQuestionDto
+{
+    public int? Id { get; set; }
+    public string QuestionText { get; set; } = "";
+    public List<string> Options { get; set; } = new();
+    public string CorrectAnswer { get; set; } = "";
+    public string Explanation { get; set; } = "";
+    public int OrderIndex { get; set; }
+}
