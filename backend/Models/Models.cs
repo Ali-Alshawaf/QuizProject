@@ -22,6 +22,7 @@ public class Quiz
     public string? Description { get; set; }
     public string? SourceFileName { get; set; }
     public int? TimeLimitSeconds { get; set; }
+    public bool AllowPrevious { get; set; } = true;
     public bool IsPublic { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public User Owner { get; set; } = null!;

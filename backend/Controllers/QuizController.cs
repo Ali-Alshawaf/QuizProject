@@ -49,11 +49,49 @@ public class QuizController : ControllerBase
         if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
         return Ok(new QuizDetailDto(
-            quiz.Id, quiz.Title, quiz.Description, quiz.TimeLimitSeconds, quiz.IsPublic,
+            quiz.Id, quiz.Title, quiz.Description, quiz.TimeLimitSeconds, quiz.IsPublic, quiz.AllowPrevious,
             quiz.Questions.Select(q => new QuestionDto(
                 q.Id, q.QuestionText,
                 JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? [],
                 q.CorrectAnswer, q.Explanation, q.OrderIndex)).ToList()));
+    }
+
+    [HttpPut("{id:int}/edit")]
+    public async Task<IActionResult> Edit(int id, [FromBody] EditQuizRequest req)
+    {
+        try
+        {
+            var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId);
+            if (quiz is null) return NotFound(new { message = "Quiz not found." });
+
+            quiz.Title = req.Title?.Trim() ?? quiz.Title;
+            quiz.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description?.Trim();
+            quiz.TimeLimitSeconds = req.TimeLimitSeconds;
+            if (req.AllowPrevious.HasValue) quiz.AllowPrevious = req.AllowPrevious.Value;
+
+            // Replace questions: delete existing and add new ones
+            _db.Questions.RemoveRange(quiz.Questions);
+
+            var questionsToAdd = req.Questions ?? new List<DTOs.EditQuestionDto>();
+            var newQuestions = questionsToAdd.Select(q => new Question {
+                QuizId = quiz.Id,
+                QuestionText = q.QuestionText ?? "",
+                OptionsJson = JsonSerializer.Serialize(q.Options ?? new List<string>()),
+                CorrectAnswer = q.CorrectAnswer ?? "",
+                Explanation = q.Explanation ?? "",
+                OrderIndex = q.OrderIndex
+            }).ToList();
+
+            await _db.Questions.AddRangeAsync(newQuestions);
+            await _db.SaveChangesAsync();
+
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Edit quiz failed for id {QuizId}", id);
+            return StatusCode(500, new { message = ex.Message });
+        }
     }
 
     // ── POST /api/quizzes/generate  (file upload) ─────────────────────────────

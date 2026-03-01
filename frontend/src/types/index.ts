@@ -8,11 +8,13 @@ export interface QuizSummary {
   id: number; title: string; description: string | null;
   questionCount: number; timeLimitSeconds: number | null;
   isPublic: boolean; createdAt: string;
+  allowPrevious?: boolean;
 }
 
 export interface QuizDetail {
   id: number; title: string; description: string | null;
   timeLimitSeconds: number | null; isPublic: boolean; questions: Question[];
+  allowPrevious?: boolean;
 }
 
 export interface Question {

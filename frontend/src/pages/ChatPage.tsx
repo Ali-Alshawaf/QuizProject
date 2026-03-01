@@ -28,7 +28,7 @@ export default function ChatPage() {
 
   const [questionCount, setQCount]  = useState(10);
   const [difficulty, setDiff]       = useState<Difficulty>('medium');
-  const [timeLimit, setTimeLimit]   = useState('');
+  
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
 
@@ -69,7 +69,6 @@ export default function ChatPage() {
         const fd = new FormData();
         fd.append('file', file);
         fd.append('title', subject.trim() || file.name.replace(/\.[^/.]+$/, ''));
-        if (timeLimit) fd.append('timeLimitSeconds', String(parseInt(timeLimit) * 60));
         fd.append('isPublic', 'false');
         res = await quizApi.generateFromFile(fd);
       } else {
@@ -78,7 +77,6 @@ export default function ChatPage() {
           title: subject.trim(),
           questionCount,
           difficulty,
-          timeLimitSeconds: timeLimit ? parseInt(timeLimit) * 60 : undefined,
           isPublic: false,
         });
       }
@@ -212,15 +210,7 @@ export default function ChatPage() {
                 <option value="hard">{tr.hard}</option>
               </select>
             </div>
-            {/* Time limit */}
-            <div className="opt-chip">
-              <label>{tr.timeLimit}:</label>
-              <input
-                type="number" min="1" max="180" placeholder={tr.noLimit}
-                value={timeLimit} onChange={e => setTimeLimit(e.target.value)}
-                style={{ width: 70 }}
-              />
-            </div>
+            {/* Removed time limit and allow-previous from creation UI; configured in editor */}
           </div>
         )}
 

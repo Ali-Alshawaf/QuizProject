@@ -66,7 +66,7 @@ public record QuizSummaryDto(int Id, string Title, string? Description,
     int QuestionCount, int? TimeLimitSeconds, bool IsPublic, DateTime CreatedAt);
 
 public record QuizDetailDto(int Id, string Title, string? Description,
-    int? TimeLimitSeconds, bool IsPublic, List<QuestionDto> Questions);
+    int? TimeLimitSeconds, bool IsPublic, bool AllowPrevious, List<QuestionDto> Questions);
 
 public record QuestionDto(int Id, string QuestionText, List<string> Options,
     string CorrectAnswer, string Explanation, int OrderIndex);
@@ -111,6 +111,7 @@ public class EditQuizRequest
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public int? TimeLimitSeconds { get; set; }
+    public bool? AllowPrevious { get; set; }
     public List<EditQuestionDto> Questions { get; set; } = new();
 }
 

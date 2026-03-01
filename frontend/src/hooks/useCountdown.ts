@@ -6,6 +6,12 @@ export function useCountdown(initialSeconds: number | null, onExpire: () => void
   const ref = useRef(onExpire);
   ref.current = onExpire;
 
+  // Reset remaining when the initialSeconds value changes (e.g. when quiz starts)
+  useEffect(() => {
+    setRemaining(initialSeconds);
+    setIsRunning(initialSeconds !== null);
+  }, [initialSeconds]);
+
   useEffect(() => {
     if (remaining === null || !isRunning) return;
     if (remaining <= 0) { ref.current(); return; }

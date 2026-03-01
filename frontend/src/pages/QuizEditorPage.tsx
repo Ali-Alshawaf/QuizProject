@@ -27,6 +27,7 @@ export default function QuizEditorPage() {
   const [desc, setDesc]           = useState('');
   const [duration, setDuration]   = useState('');
   const [questions, setQuestions] = useState<Question[]>([]);
+  const [allowPrev, setAllowPrev] = useState(true);
   const [editIdx, setEditIdx]     = useState<number | null>(null);
   const [editQ, setEditQ]         = useState<Question | null>(null);
   const [loading, setLoading]     = useState(true);
@@ -42,6 +43,7 @@ export default function QuizEditorPage() {
         setTitle(q.title);
         setDesc(q.description ?? '');
         setDuration(q.timeLimitSeconds ? String(Math.floor(q.timeLimitSeconds / 60)) : '');
+        setAllowPrev(q.allowPrevious ?? true);
         setQuestions(q.questions);
       })
       .catch(() => setError(tr.errGeneral))
@@ -84,6 +86,7 @@ export default function QuizEditorPage() {
         title: title.trim(),
         description: desc.trim() || null,
         timeLimitSeconds: duration ? parseInt(duration) * 60 : null,
+        allowPrevious: allowPrev,
         questions: questions.map((q, i) => ({
           id: q.id,
           questionText: q.questionText,
@@ -145,6 +148,10 @@ export default function QuizEditorPage() {
             <input className="input" type="number" min="1" max="300"
               placeholder={tr.noLimit} value={duration}
               onChange={e => setDuration(e.target.value)} />
+          </div>
+          <div className="field" style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+            <label className="label" style={{ marginBottom: 0 }}>{lang === 'ar' ? 'السماح بالرجوع' : 'Allow previous'}</label>
+            <input type="checkbox" checked={allowPrev} onChange={e => setAllowPrev(e.target.checked)} />
           </div>
           <div className="field" style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: '1.1rem' }}>
             <div className="badge badge-green" style={{ fontSize: '.85rem' }}>

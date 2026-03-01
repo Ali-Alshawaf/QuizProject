@@ -9,7 +9,8 @@ import { useT } from '../i18n/translations';
 import type { QuizDetail, Answers, AttemptResult } from '../types';
 
 export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
-  const { questions, timeLimitSeconds, title, id } = quiz;
+  const { questions, timeLimitSeconds, title, id, allowPrevious } = quiz;
+  const canGoBack = allowPrevious ?? true;
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
 
@@ -170,7 +171,10 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
         {/* Progress dots */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 6 }}>
           {questions.map((qItem, i) => (
-            <div key={qItem.id} onClick={() => setCurrentIdx(i)} style={{
+            <div key={qItem.id} onClick={() => {
+              if (!canGoBack && i < currentIdx) return;
+              setCurrentIdx(i);
+            }} style={{
               flex: 1, height: 5, borderRadius: 999, cursor: 'pointer', transition: 'background .18s',
               background: i === currentIdx ? 'var(--green-500)'
                 : answers[qItem.id] !== undefined ? 'var(--green-400)' : 'var(--border)',
@@ -212,7 +216,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
 
         {/* Navigation */}
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem' }}>
-          <button className="btn btn-ghost" disabled={currentIdx === 0}
+          <button className="btn btn-ghost" disabled={currentIdx === 0 || !canGoBack}
             onClick={() => setCurrentIdx(i => i - 1)}>{isRtl ? `${tr.prev} →` : `← ${tr.prev}`}</button>
           {currentIdx < questions.length - 1
             ? <button className="btn btn-primary" onClick={() => setCurrentIdx(i => i + 1)}>
