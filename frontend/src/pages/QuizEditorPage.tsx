@@ -119,11 +119,11 @@ export default function QuizEditorPage() {
           ✏️ {tr.editQuizTitle}
         </h1>
         <div style={{ display: 'flex', gap: '.6rem' }}>
-          <button className="btn btn-ghost" onClick={() => navigate(`/quiz/${id}`)}>
+          <button className="btn btn-ghost" onClick={() => navigate('/quizzes')}>
             {tr.cancel}
           </button>
           <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? <><span className="spinner-sm" /> {tr.save}…</> : <>✓ {tr.saveAndStart}</>}
+            {saving ? <><span className="spinner-sm" /> {tr.save}…</> : <>✓ {tr.save}</>}
           </button>
         </div>
       </div>
@@ -250,12 +250,12 @@ export default function QuizEditorPage() {
       ))}
 
       {/* Bottom save */}
-      <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'center' }}>
+      {/* <div style={{ marginTop: '2rem', display: 'flex', justifyContent: 'center' }}>
         <button className="btn btn-primary" style={{ padding: '.75rem 2.5rem', fontSize: '1rem' }}
           onClick={handleSave} disabled={saving}>
           {saving ? <><span className="spinner-sm" style={{ marginInlineEnd: '.5rem' }} /> {tr.save}…</> : `✓ ${tr.saveAndStart}`}
         </button>
-      </div>
+      </div> */}
 
       {/* Add Question Modal */}
       <AddQuestionModal

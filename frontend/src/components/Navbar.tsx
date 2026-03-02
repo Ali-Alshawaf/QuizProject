@@ -39,9 +39,7 @@ export function Navbar() {
         {/* Nav links */}
         <nav className="header-nav">
             <Link to="/" className={`nav-link ${isActive('/') ? 'active' : ''}`}>{tr.chat}</Link>
-            <Link to="/about" className={`nav-link ${isActive('/about') ? 'active' : ''}`}>{tr.about}</Link>
-            <Link to="/contact" className={`nav-link ${isActive('/contact') ? 'active' : ''}`}>{tr.contact}</Link>
-          {isAuthenticated && (
+            {isAuthenticated && (
             <>
               {/* <Link to="/chat" className={`nav-link ${isActive('/chat') ? 'active' : ''}`}>
                 <span>💬</span> {tr.chat}
@@ -51,6 +49,9 @@ export function Navbar() {
               </Link>
             </>
           )}
+            <Link to="/about" className={`nav-link ${isActive('/about') ? 'active' : ''}`}>{tr.about}</Link>
+            <Link to="/contact" className={`nav-link ${isActive('/contact') ? 'active' : ''}`}>{tr.contact}</Link>
+          
         </nav>
 
         {/* Right actions */}

@@ -8,6 +8,7 @@ import ContactPage        from './pages/ContactPage';
 import QuizzesPage        from './pages/QuizzesPage';
 import QuizPage           from './pages/QuizPage';
 import QuizEditorPage     from './pages/QuizEditorPage';
+import QuizDetailsPage     from './pages/QuizDetailsPage';
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated } = useAuth();
@@ -34,6 +35,7 @@ function AppRoutes() {
           {/* Private routes */}
           <Route path="/quizzes"   element={<PrivateRoute><QuizzesPage /></PrivateRoute>} />
           <Route path="/quiz/edit/:id" element={<PrivateRoute><QuizEditorPage /></PrivateRoute>} />
+          <Route path="/quiz/details/:id" element={<PrivateRoute><QuizDetailsPage /></PrivateRoute>} />
           <Route path="/quiz/:id"  element={<PrivateRoute><QuizPage /></PrivateRoute>} />
 
           {/* Catch all */}

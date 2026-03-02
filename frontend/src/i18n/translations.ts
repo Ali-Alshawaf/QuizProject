@@ -62,6 +62,8 @@ export const t = {
     editBtn: 'Edit',
     deleteBtn: 'Delete',
     created: 'Created',
+    // other general actions
+    edit: 'Edit',
 
     // Auth
     welcomeBack: 'Welcome back',
@@ -170,6 +172,8 @@ export const t = {
     editBtn: 'تعديل',
     deleteBtn: 'حذف',
     created: 'تاريخ الإنشاء',
+    // other general actions
+    edit: 'تعديل',
 
     welcomeBack: 'مرحباً بعودتك',
     signInSub: 'سجّل دخولك إلى حسابك',
