@@ -55,11 +55,13 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
     if (f) {
       setFileExtracting(true);
       try {
-        const fd = new FormData();
-        fd.append('file', f);
-        const res = await quizApi.extractFromFile(fd);
-        if (res.extractedText) setFileExtractedText(res.extractedText);
-        const newQs: Question[] = res.questions.map((q, i) => ({
+        // try local extraction first
+        const { extractTextFromFile } = await import('../utils/extraction');
+        const { text } = await extractTextFromFile(f);
+        setFileExtractedText(text);
+        // immediately parse questions from the extracted text
+        const response = await quizApi.extractQuestions({ content: text });
+        const newQs: Question[] = response.questions.map((q, i) => ({
           id: Date.now() + i,
           questionText: q.questionText,
           options: q.options,
@@ -69,11 +71,29 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
         }));
         setFileQuestions(newQs);
       } catch (err) {
-        setError(
-          axios.isAxiosError(err)
-            ? err.response?.data?.message || 'Error extracting questions from file'
-            : (lang === 'ar' ? 'حدث خطأ' : 'An error occurred')
-        );
+        console.warn('client extraction failed, falling back to server', err);
+        // fallback to old behavior
+        try {
+          const fd = new FormData();
+          fd.append('file', f);
+          const res = await quizApi.extractFromFile(fd);
+          if (res.extractedText) setFileExtractedText(res.extractedText);
+          const newQs: Question[] = res.questions.map((q, i) => ({
+            id: Date.now() + i,
+            questionText: q.questionText,
+            options: q.options,
+            correctAnswer: q.correctAnswer,
+            explanation: q.explanation,
+            orderIndex: questionCount + i,
+          }));
+          setFileQuestions(newQs);
+        } catch (inner) {
+          setError(
+            axios.isAxiosError(inner)
+              ? inner.response?.data?.message || 'Error extracting questions from file'
+              : (lang === 'ar' ? 'حدث خطأ' : 'An error occurred')
+          );
+        }
       } finally {
         setFileExtracting(false);
       }
@@ -91,11 +111,11 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
     if (f) {
       setImageExtracting(true);
       try {
-        const fd = new FormData();
-        fd.append('file', f);
-        const res = await quizApi.extractFromFile(fd);
-        if (res.extractedText) setImageExtractedText(res.extractedText);
-        const newQs: Question[] = res.questions.map((q, i) => ({
+        const { extractTextFromFile } = await import('../utils/extraction');
+        const { text } = await extractTextFromFile(f);
+        setImageExtractedText(text);
+        const response = await quizApi.extractQuestions({ content: text });
+        const newQs: Question[] = response.questions.map((q, i) => ({
           id: Date.now() + i,
           questionText: q.questionText,
           options: q.options,
@@ -105,11 +125,28 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
         }));
         setImageQuestions(newQs);
       } catch (err) {
-        setError(
-          axios.isAxiosError(err)
-            ? err.response?.data?.message || 'Error extracting questions from content'
-            : (lang === 'ar' ? 'حدث خطأ' : 'An error occurred')
-        );
+        console.warn('client image extraction failed, falling back to server', err);
+        try {
+          const fd = new FormData();
+          fd.append('file', f);
+          const res = await quizApi.extractFromFile(fd);
+          if (res.extractedText) setImageExtractedText(res.extractedText);
+          const newQs: Question[] = res.questions.map((q, i) => ({
+            id: Date.now() + i,
+            questionText: q.questionText,
+            options: q.options,
+            correctAnswer: q.correctAnswer,
+            explanation: q.explanation,
+            orderIndex: questionCount + i,
+          }));
+          setImageQuestions(newQs);
+        } catch (inner) {
+          setError(
+            axios.isAxiosError(inner)
+              ? inner.response?.data?.message || 'Error extracting questions from content'
+              : (lang === 'ar' ? 'حدث خطأ' : 'An error occurred')
+          );
+        }
       } finally {
         setImageExtracting(false);
       }

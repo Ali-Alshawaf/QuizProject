@@ -32,10 +32,11 @@ export default function ChatPage() {
   const [loading, setLoading]       = useState(false);
   const [error, setError]           = useState('');
 
-  const charCount = subject.length;
-  const MAX       = 500;
+  const charCount = extractedText ? extractedText.length : subject.length;
+  const MAX       = 500; // only enforced on manual subject input
 
 
+  // attempt to pull plain text out of a file in the browser
   const handleFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
     setFile(f);
@@ -45,12 +46,21 @@ export default function ChatPage() {
       if (!subject) setSubject(f.name.replace(/\.[^/.]+$/, ''));
       setExtracting(true);
       try {
-        const fd = new FormData();
-        fd.append('file', f);
-        const res = await quizApi.extractFromFile(fd);
-        if (res.extractedText) setExtractedText(res.extractedText);
+        // try local extraction first
+        const { extractTextFromFile } = await import('../utils/extraction');
+        const { text } = await extractTextFromFile(f);
+        setExtractedText(text);
       } catch (err) {
-        console.error('preview extraction failed', err);
+        console.error('client preview extraction failed', err);
+        // fallback to server-side extraction
+        try {
+          const fd = new FormData();
+          fd.append('file', f);
+          const res = await quizApi.extractFromFile(fd);
+          if (res.extractedText) setExtractedText(res.extractedText);
+        } catch (inner) {
+          console.error('fallback extraction failed', inner);
+        }
       } finally {
         setExtracting(false);
       }
@@ -65,7 +75,7 @@ export default function ChatPage() {
       let res: { id: number; questionCount: number };
 
       if (file) {
-        // always upload the file; the server will handle extraction and ignore questionCount
+        // always upload the file; backend will extract and create questions
         const fd = new FormData();
         fd.append('file', file);
         fd.append('title', subject.trim() || file.name.replace(/\.[^/.]+$/, ''));
@@ -126,11 +136,7 @@ export default function ChatPage() {
               borderRadius: 10, padding: '.6rem 1.1rem', display: 'flex', gap: '.5rem', alignItems: 'center' }}>
               <span>⚡</span>
               <span>{file
-                ? (extracting
-                    ? (lang === 'ar' ? 'جارٍ استخراج النص من الملف…' : 'Extracting text from file…')
-                    : (extractedText
-                        ? (lang === 'ar' ? 'جارٍ إنشاء أسئلة من النص المستخرج…' : 'Generating questions from extracted text…')
-                        : (lang === 'ar' ? 'جارٍ استخراج الأسئلة من الملف…' : 'Extracting questions from file…')))
+                ? (lang === 'ar' ? 'جارٍ معالجة الملف وإنشاء الأسئلة…' : 'Processing file and generating questions…')
                 : (lang === 'ar' ? `جارٍ إنشاء ${questionCount} سؤالاً عن "${subject}"` : `Generating ${questionCount} questions about "${subject}"`)}
               </span>
             </div>
@@ -162,12 +168,13 @@ export default function ChatPage() {
         {/* Textarea */}
         <textarea
           className="chat-textarea"
-          placeholder={tr.placeholder}
+          placeholder={file ? (lang==='ar' ? 'استخدم زر الإضافة لتحميل ملف' : 'Use the attach button to upload a file') : tr.placeholder}
           value={subject}
           maxLength={MAX}
           onChange={e => setSubject(e.target.value)}
           onKeyDown={handleKey}
           dir={isRtl ? 'rtl' : 'ltr'}
+          disabled={!!file}
         />
 
         {/* File pill */}
@@ -181,6 +188,12 @@ export default function ChatPage() {
               {extractedText && !extracting && <span style={{marginLeft:'.5rem',fontSize:'.7rem',color:'var(--success)'}}>text ready</span>}
               <button className="file-pill-remove" onClick={() => { setFile(null); setExtractedText(null); }}>✕</button>
             </div>
+            {/* small preview of extracted text */}
+            {extractedText && !extracting && (
+              <div style={{ maxWidth: '100%', fontSize: '.8rem', color: 'var(--muted2)', whiteSpace: 'pre-wrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {extractedText.slice(0, 500)}{extractedText.length > 500 ? '…' : ''}
+              </div>
+            )}
           </div>
         )}
 
@@ -191,8 +204,8 @@ export default function ChatPage() {
           </div>
         )}
 
-        {/* Options row */}
-        {isAuthenticated && (
+        {/* Options row (only for text-based subjects) */}
+        {isAuthenticated && !file && (
           <div className="chat-options">
             {/* Question count */}
             <div className="opt-chip">

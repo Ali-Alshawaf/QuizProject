@@ -112,7 +112,7 @@ export const t = {
     explanation2: 'Explanation',
 
     // Errors
-    errOllama: 'Cannot connect to AI provider. Check OpenRouter API key and backend logs.',
+    errOllama: 'Cannot connect to AI provider. Check Google AI key and backend logs.',
     errGeneral: 'Something went wrong. Check backend terminal.',
   },
 
@@ -218,7 +218,7 @@ export const t = {
     yourAnswer: 'إجابتك',
     explanation2: 'الشرح',
 
-    errOllama: 'لا يمكن الاتصال بمزود الذكاء الاصطناعي. تحقق من إعداد مفتاح OpenRouter وسجل الخادم.',
+    errOllama: 'لا يمكن الاتصال بمزود الذكاء الاصطناعي. تحقق من إعداد مفتاح Google AI وسجل الخادم.',
     errGeneral: 'حدث خطأ ما. تحقق من terminal الخادم.',
   }
 };

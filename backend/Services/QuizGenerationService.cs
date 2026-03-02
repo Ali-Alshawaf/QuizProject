@@ -28,10 +28,13 @@ public class QuizGenerationService : IQuizGenerationService
     private readonly IConfiguration _config;
     private readonly ILogger<QuizGenerationService> _logger;
 
-    private string OpenRouterBase   => _config["OpenRouter:BaseUrl"]          ?? "https://openrouter.ai/api/v1";
-    private string OpenRouterApiKey => _config["OpenRouter:ApiKey"]           ?? "";
-    private string OcrModel         => _config["OpenRouter:OcrModel"]         ?? "openai/gpt-4.1-mini";
-    private string StructModel      => _config["OpenRouter:StructuringModel"] ?? "openai/gpt-4.1-mini";
+    // configuration for Google AI Studio (Generative Language API)
+    // BaseUrl: "https://generativelanguage.googleapis.com/v1beta"
+    // ApiKey: your Google AI Studio API key
+    // Model: e.g. "gemini-2.5-flash-lite"
+    private string AiBase => (_config["GoogleAi:BaseUrl"] ?? "https://generativelanguage.googleapis.com/v1beta").TrimEnd('/');
+    private string AiApiKey => _config["GoogleAi:ApiKey"] ?? "";
+    private string AiModel => _config["GoogleAi:Model"] ?? "gemini-2.5-flash";
 
     public QuizGenerationService(HttpClient http, AppDbContext db,
         IConfiguration config, ILogger<QuizGenerationService> logger)
@@ -46,7 +49,7 @@ public class QuizGenerationService : IQuizGenerationService
         _logger.LogInformation("=== TEXT GENERATE: subject='{S}' count={C} diff={D} ===",
             subject, questionCount, difficulty);
 
-        await PingOpenRouterAsync(ct);
+        await PingAiProviderAsync(ct);
 
         var prompt = SubjectPrompt(subject, questionCount, difficulty);
         var debugPath = Path.Combine(Path.GetTempPath(), "quiz_debug.txt");
@@ -55,7 +58,7 @@ public class QuizGenerationService : IQuizGenerationService
         for (int attempt = 0; attempt < 3 && questions.Count == 0; attempt++)
         {
             _logger.LogInformation("Text attempt {A}...", attempt + 1);
-            var raw = await CallOpenRouterAsync(StructModel, prompt, null, false, ct);
+            var raw = await CallAiAsync(AiModel, prompt, null, false, ct);
             await File.AppendAllTextAsync(debugPath, $"\n=== TEXT ATTEMPT {attempt+1} ===\n{raw}\n", ct);
             _logger.LogInformation("Response preview: {R}", raw[..Math.Min(800, raw.Length)]);
             questions = ParseAndValidate(raw, quizId);
@@ -80,14 +83,14 @@ public class QuizGenerationService : IQuizGenerationService
     {
         _logger.LogInformation("=== FILE GENERATE: {F} ({S} bytes) ===", file.FileName, file.Length);
 
-        await PingOpenRouterAsync(ct);
+        await PingAiProviderAsync(ct);
 
         var (rawText, isImage) = await ExtractAsync(file, ct);
         _logger.LogInformation("Extracted {C} chars  isImage={I}", rawText.Length, isImage);
         _logger.LogInformation("Preview: {P}", rawText[..Math.Min(400, rawText.Length)]);
 
         var textForModel = isImage
-            ? await CallOpenRouterAsync(OcrModel,
+            ? await CallAiAsync(AiModel,
                 "Extract ALL text from this image exactly as written. Include every question, option, and answer.",
                 rawText, true, ct)
             : rawText;
@@ -101,7 +104,7 @@ public class QuizGenerationService : IQuizGenerationService
         for (int attempt = 0; attempt < prompts.Length && questions.Count == 0; attempt++)
         {
             _logger.LogInformation("File attempt {A}...", attempt + 1);
-            var raw = await CallOpenRouterAsync(StructModel, prompts[attempt], null, false, ct);
+            var raw = await CallAiAsync(AiModel, prompts[attempt], null, false, ct);
             await File.AppendAllTextAsync(debugPath, $"\n=== ATTEMPT {attempt+1} ===\n{raw}\n", ct);
             _logger.LogInformation("Response preview: {R}", raw[..Math.Min(800, raw.Length)]);
             questions = ParseAndValidate(raw, quizId);
@@ -128,7 +131,7 @@ public class QuizGenerationService : IQuizGenerationService
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty.");
 
-        await PingOpenRouterAsync(ct);
+        await PingAiProviderAsync(ct);
 
         var prompt = $$"""
 You are an expert quiz creator. Extract ONE single multiple-choice question from the provided content.
@@ -151,7 +154,7 @@ Return ONLY valid JSON in this exact format (no markdown, no extra text):
 }
 """;
 
-        var raw = await CallOpenRouterAsync(StructModel, prompt, null, false, ct);
+var raw = await CallAiAsync(AiModel, prompt, null, false, ct);
         _logger.LogInformation("Response: {R}", raw[..Math.Min(400, raw.Length)]);
 
         var question = ParseSingleQuestion(raw);
@@ -176,7 +179,7 @@ Return ONLY valid JSON in this exact format (no markdown, no extra text):
         if (string.IsNullOrWhiteSpace(content))
             throw new ArgumentException("Content cannot be empty.");
 
-        await PingOpenRouterAsync(ct);
+        await PingAiProviderAsync(ct);
 
         var prompt = $$"""
 You are an expert quiz creator. Extract ALL multiple-choice questions from the provided content.
@@ -209,7 +212,7 @@ Return ONLY valid JSON in this exact format (no markdown, no extra text):
 If there is only ONE question, return an array with one object. If there are multiple, return them all.
 """;
 
-        var raw = await CallOpenRouterAsync(StructModel, prompt, null, false, ct);
+        var raw = await CallAiAsync(AiModel, prompt, null, false, ct);
         _logger.LogInformation("Response preview: {R}", raw[..Math.Min(400, raw.Length)]);
 
         var questions = ParseMultipleQuestions(raw);
@@ -235,7 +238,7 @@ If there is only ONE question, return an array with one object. If there are mul
 
         _logger.LogInformation("=== FILE EXTRACT PREVIEW: {F} ({S} bytes) ===", file.FileName, file.Length);
 
-        await PingOpenRouterAsync(ct);
+        await PingAiProviderAsync(ct);
 
         var (rawText, isImage) = await ExtractAsync(file, ct);
         _logger.LogInformation("Extracted {C} chars  isImage={I}", rawText.Length, isImage);
@@ -244,7 +247,7 @@ If there is only ONE question, return an array with one object. If there are mul
         var userText = isImage ? null : rawText;
 
         var textForModel = isImage
-            ? await CallOpenRouterAsync(OcrModel,
+            ? await CallAiAsync(AiModel,
                 "Extract ALL text from this image exactly as written. Include every question, option, and answer.",
                 rawText, true, ct)
             : rawText;
@@ -258,7 +261,7 @@ If there is only ONE question, return an array with one object. If there are mul
         for (int attempt = 0; attempt < prompts.Length && questions.Count == 0; attempt++)
         {
             _logger.LogInformation("Preview attempt {A}...", attempt + 1);
-            var raw = await CallOpenRouterAsync(StructModel, prompts[attempt], null, false, ct);
+            var raw = await CallAiAsync(AiModel, prompts[attempt], null, false, ct);
             await File.AppendAllTextAsync(debugPath, $"\n=== ATTEMPT {attempt+1} ===\n{raw}\n", ct);
             _logger.LogInformation("Response preview: {R}", raw[..Math.Min(800, raw.Length)]);
             questions = ParseMultipleQuestions(raw);
@@ -276,142 +279,115 @@ If there is only ONE question, return an array with one object. If there are mul
     }
 
     // ═══════════════════════════════════════════════════════════
-    // OpenRouter
+    // AI provider ping (Google AI Studio)
     // ═══════════════════════════════════════════════════════════
-    private async Task PingOpenRouterAsync(CancellationToken ct)
+    private async Task PingAiProviderAsync(CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(OpenRouterApiKey))
-            throw new InvalidOperationException("OpenRouter API key is missing. Set 'OpenRouter:ApiKey' in appsettings.json.");
+        if (string.IsNullOrWhiteSpace(AiApiKey))
+            throw new InvalidOperationException("API key is missing in configuration.");
+
+        // Correct URL: https://generativelanguage.googleapis.com/v1beta/models?key=...
+        var url = $"{AiBase}/models?key={AiApiKey}";
 
         try
         {
-            using var t = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            t.CancelAfter(6000);
-
-            using var req = new HttpRequestMessage(HttpMethod.Get, $"{OpenRouterBase}/models");
-            req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", OpenRouterApiKey);
-
-            using var resp = await _http.SendAsync(req, t.Token);
+            var resp = await _http.GetAsync(url, ct);
             if (!resp.IsSuccessStatusCode)
             {
-                var body = await resp.Content.ReadAsStringAsync(t.Token);
-                throw new InvalidOperationException($"OpenRouter {(int)resp.StatusCode}: {body}");
+                var errorBody = await resp.Content.ReadAsStringAsync(ct);
+                _logger.LogError("AI Ping Failed. Status: {Status}, Body: {Body}", resp.StatusCode, errorBody);
+                throw new InvalidOperationException($"AI provider connection failed (404/401). Check BaseUrl and ApiKey.");
             }
         }
-        catch (Exception ex)
+        catch (HttpRequestException ex)
         {
-            throw new InvalidOperationException(
-                "OpenRouter not reachable. Check network connectivity and API key configuration.", ex);
+            throw new InvalidOperationException($"Network error connecting to AI: {ex.Message}");
         }
     }
 
-    private async Task<string> CallOpenRouterAsync(
-        string model, string prompt, string? imageBase64, bool isImage, CancellationToken ct)
+    // send prompt to AI provider (Google AI Studio - Generative Language API)
+    private async Task<string> CallAiAsync(string model, string prompt, string? imageBase64, bool isImage, CancellationToken ct)
     {
-        if (string.IsNullOrWhiteSpace(OpenRouterApiKey))
-            throw new InvalidOperationException("OpenRouter API key is missing. Set 'OpenRouter:ApiKey' in appsettings.json.");
+        if (string.IsNullOrWhiteSpace(AiApiKey))
+            throw new InvalidOperationException("API Key is missing. Check your appsettings.json.");
 
-        object[] messages;
-
-        if (isImage && imageBase64 != null)
+        // 1. 2026 Model Mapping: gemini-1.5-flash is often 404 on Free Tier now.
+        // We map it to the stable 2026 workhorse: gemini-2.5-flash
+        string targetModel = model;
+        if (targetModel.Contains("1.5"))
         {
-            messages = new object[]
-            {
-                new
-                {
-                    role = "user",
-                    content = new object[]
-                    {
-                        new { type = "text", text = prompt },
-                        new
-                        {
-                            type = "image_url",
-                            image_url = new { url = $"data:image/png;base64,{imageBase64}" }
-                        }
-                    }
-                }
-            };
+            targetModel = "gemini-2.5-flash";
+            _logger.LogInformation("Redirecting legacy model {Old} to {New}", model, targetModel);
         }
-        else
+
+        // 2. Build the URL (v1beta is still the most feature-rich for Free Tier)
+        var baseUrl = AiBase.TrimEnd('/');
+        var url = $"{baseUrl}/models/{targetModel}:generateContent?key={AiApiKey}";
+
+        // 3. Construct the Multimodal Payload
+        var parts = new List<object> { new { text = prompt } };
+
+        if (isImage && !string.IsNullOrEmpty(imageBase64))
         {
-            messages = new object[]
+            parts.Add(new
             {
-                new { role = "user", content = prompt }
-            };
+                inline_data = new
+                {
+                    mime_type = "image/jpeg", // Standard for most extractions
+                    data = imageBase64
+                }
+            });
         }
 
         var payload = new
         {
-            model,
-            messages,
-            stream = false
+            contents = new[] {
+            new {
+                role = "user",
+                parts = parts.ToArray()
+            }
+        },
+            generationConfig = new
+            {
+                temperature = 0.1,   // Low temperature for accurate quiz data
+                maxOutputTokens = 8192,
+                topP = 0.95,
+                responseMimeType = "application/json" // NEW: Forces the model to only output valid JSON
+            }
         };
 
-        var json = JsonSerializer.Serialize(payload);
-
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{OpenRouterBase}/chat/completions")
-        {
-            Content = new StringContent(json, Encoding.UTF8, "application/json")
-        };
-        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", OpenRouterApiKey);
-
-        HttpResponseMessage resp;
+        // 4. Send the Request
         try
         {
-            resp = await _http.SendAsync(req, ct);
-        }
-        catch (TaskCanceledException)
-        {
-            throw new InvalidOperationException("OpenRouter timed out. Retry in a few seconds.");
+            using var response = await _http.PostAsJsonAsync(url, payload, ct);
+            var responseBody = await response.Content.ReadAsStringAsync(ct);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogError("Google AI Error ({Status}): {Body}", response.StatusCode, responseBody);
+
+                if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    throw new InvalidOperationException($"Model '{targetModel}' not found. Try 'gemini-3-flash-preview' in appsettings.");
+
+                throw new InvalidOperationException($"AI Provider Error: {response.StatusCode}");
+            }
+
+            // 5. Parse the Response
+            using var doc = JsonDocument.Parse(responseBody);
+            var text = doc.RootElement
+                .GetProperty("candidates")[0]
+                .GetProperty("content")
+                .GetProperty("parts")[0]
+                .GetProperty("text")
+                .GetString();
+
+            return text ?? "";
         }
         catch (HttpRequestException ex)
         {
-            throw new InvalidOperationException($"OpenRouter HTTP error: {ex.Message}", ex);
+            _logger.LogError(ex, "Network error reaching Google AI from Saudi region.");
+            throw new InvalidOperationException("Could not connect to AI service. Check internet or ISP restrictions.");
         }
-
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new InvalidOperationException($"OpenRouter {(int)resp.StatusCode}: {body}");
-
-        using var doc = JsonDocument.Parse(body);
-
-        if (doc.RootElement.TryGetProperty("choices", out var choices) && choices.GetArrayLength() > 0)
-        {
-            var message = choices[0].GetProperty("message");
-            var contentProp = message.GetProperty("content");
-
-            string? text = null;
-
-            if (contentProp.ValueKind == JsonValueKind.String)
-            {
-                text = contentProp.GetString();
-            }
-            else if (contentProp.ValueKind == JsonValueKind.Array)
-            {
-                var sb = new StringBuilder();
-                foreach (var part in contentProp.EnumerateArray())
-                {
-                    if (part.TryGetProperty("type", out var typeEl) &&
-                        typeEl.GetString() == "text" &&
-                        part.TryGetProperty("text", out var textEl))
-                    {
-                        sb.Append(textEl.GetString());
-                    }
-                }
-                text = sb.ToString();
-            }
-
-            if (!string.IsNullOrWhiteSpace(text))
-                return text.Trim();
-        }
-
-        if (doc.RootElement.TryGetProperty("error", out var e) &&
-            e.TryGetProperty("message", out var em))
-        {
-            throw new InvalidOperationException($"OpenRouter error: {em.GetString()}");
-        }
-
-        throw new InvalidOperationException("OpenRouter response missing 'choices[0].message.content' field.");
     }
 
     // ═══════════════════════════════════════════════════════════
