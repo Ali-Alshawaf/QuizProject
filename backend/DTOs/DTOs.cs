@@ -69,7 +69,7 @@ public record QuizDetailDto(int Id, string Title, string? Description,
     int? TimeLimitSeconds, bool IsPublic, bool AllowPrevious, List<QuestionDto> Questions);
 
 public record QuestionDto(int Id, string QuestionText, List<string> Options,
-    string CorrectAnswer, string Explanation, int OrderIndex);
+    string CorrectAnswer, string Explanation, int OrderIndex, string? ImageUrl);
 
 // Raw LLM parse shape
 public record QuestionParseDto(
@@ -123,4 +123,5 @@ public class EditQuestionDto
     public string CorrectAnswer { get; set; } = "";
     public string Explanation { get; set; } = "";
     public int OrderIndex { get; set; }
+    public string? ImageUrl { get; set; }
 }

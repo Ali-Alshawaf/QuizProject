@@ -243,7 +243,7 @@ export default function ChatPage() {
                 }}
                 disabled={loading || (!subject.trim() && !file)}
               >
-                <span style={{ fontSize: '1rem' }}>✦</span>
+                <span style={{ fontSize: '1rem' }}>➤</span>
                 {tr.createQuiz}
               </button>
             </div>

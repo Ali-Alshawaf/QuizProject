@@ -20,6 +20,7 @@ export interface QuizDetail {
 export interface Question {
   id: number; questionText: string; options: string[];
   correctAnswer: string; explanation: string; orderIndex: number;
+  imageUrl?: string | null;
 }
 
 export interface SubmitAttemptRequest {

@@ -5,7 +5,7 @@ export const t = {
     // Nav
     appName: 'QuizAI',
     chat: 'Chat',
-    about: 'About',
+    about: 'About Us',
     contact: 'Contact',
     myQuizzes: 'My Quizzes',
     login: 'Login',

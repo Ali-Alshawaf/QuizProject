@@ -94,6 +94,7 @@ export default function QuizEditorPage() {
           correctAnswer: q.correctAnswer,
           explanation: q.explanation,
           orderIndex: i,
+          imageUrl: q.imageUrl ?? null,
         })),
       });
       navigate(`/quiz/details/${id}`);
@@ -211,6 +212,39 @@ export default function QuizEditorPage() {
                     onChange={e => setEditQ({ ...editQ, explanation: e.target.value })} />
                 </div>
               </div>
+              <div className="field">
+                <label className="label">
+                  {lang === 'ar' ? 'رابط صورة السؤال (اختياري)' : 'Question image URL (optional)'}
+                </label>
+                <input
+                  className="input"
+                  type="url"
+                  value={editQ.imageUrl ?? ''}
+                  onChange={e => setEditQ({ ...editQ, imageUrl: e.target.value })}
+                  placeholder={lang === 'ar' ? 'مثال: /uploads/...' : 'e.g. /uploads/...'}
+                />
+                {editQ.imageUrl && (
+                  <div style={{ marginTop: '.6rem', display: 'flex', justifyContent: 'flex-start' }}>
+                    <div style={{
+                      width: 200,
+                      height: 130,
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                      border: '1px solid var(--border2)',
+                      background: 'var(--surface2)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      <img
+                        src={editQ.imageUrl}
+                        alt={lang === 'ar' ? 'معاينة الصورة' : 'Image preview'}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
               <div style={{ display: 'flex', gap: '.5rem', justifyContent: 'flex-end' }}>
                 <button className="btn btn-ghost" style={{ fontSize: '.82rem' }} onClick={cancelEdit}>{tr.cancel}</button>
                 <button className="btn btn-primary" style={{ fontSize: '.82rem' }} onClick={saveEdit}>✓ {tr.save}</button>
@@ -244,6 +278,27 @@ export default function QuizEditorPage() {
                   </span>
                 ))}
               </div>
+              {q.imageUrl && (
+                <div style={{ marginTop: '.75rem', display: 'flex', justifyContent: 'flex-start' }}>
+                  <div style={{
+                    width: 200,
+                    height: 130,
+                    borderRadius: 10,
+                    overflow: 'hidden',
+                    border: '1px solid var(--border2)',
+                    background: 'var(--surface2)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center'
+                  }}>
+                    <img
+                      src={q.imageUrl}
+                      alt={lang === 'ar' ? 'صورة السؤال' : 'Question image'}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

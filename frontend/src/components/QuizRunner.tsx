@@ -152,16 +152,18 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
   // ── Quiz ──
   return (
     <div ref={containerRef} className="quiz-fs" dir={isRtl ? 'rtl' : 'ltr'}>
-      <div style={{ maxWidth: 700, margin: '0 auto', padding: '1.75rem 1.5rem' }}>
-        {/* Top bar */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-          <h2 style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--green-700)' }}>{title}</h2>
-          <button className="btn btn-ghost"
-            style={{ fontSize: '.78rem', padding: '.35rem .75rem', color: 'var(--danger)', borderColor: 'var(--danger)' }}
-            onClick={() => { if (window.confirm(tr.exitConfirm)) { setPhase('intro'); exitFS(); } }}>
-            ✕ {tr.exitQuiz}
-          </button>
-        </div>
+      <div style={{ maxWidth: 1200, width: '100%', margin: '0 auto', padding: '1.75rem 2rem 4.5rem' }}>
+        {/* Top bar (hidden during quiz as requested) */}
+        {false && (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
+            <h2 style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--green-700)' }}>{title}</h2>
+            <button className="btn btn-ghost"
+              style={{ fontSize: '.78rem', padding: '.35rem .75rem', color: 'var(--danger)', borderColor: 'var(--danger)' }}
+              onClick={() => { if (window.confirm(tr.exitConfirm)) { setPhase('intro'); exitFS(); } }}>
+              ✕ {tr.exitQuiz}
+            </button>
+          </div>
+        )}
 
         {remaining !== null && timeLimitSeconds && (
           <TimerBar remaining={remaining} total={timeLimitSeconds} />
@@ -187,48 +189,181 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
           {' · '}<span>{questions.length - Object.keys(answers).length} {tr.remaining}</span>
         </p>
 
-        {/* Question */}
+        {/* Question (no card wrapper) */}
         {q && (
-          <div className="card" style={{ padding: '1.5rem', marginBottom: '1.25rem' }}>
-            <p style={{ fontWeight: 700, fontSize: '1.05rem', lineHeight: 1.65,
-              marginBottom: '1.5rem', pointerEvents: 'none' }}>{q.questionText}</p>
-            {q.options.map(opt => {
-              const chosen = answers[q.id] === opt;
-              return (
-                <button key={opt}
-                  onClick={() => setAnswers(prev => ({ ...prev, [q.id]: opt }))}
+          <div style={{ marginBottom: '1.25rem' }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1.25fr) minmax(0, 1.05fr)',
+                gap: '1.5rem',
+                alignItems: 'flex-start',
+              }}
+            >
+              {/* Question text + image */}
+              <div
+                style={{
+                  order: isRtl ? 2 : 1,
+                  borderRight: isRtl ? 'none' : '1px solid var(--border)',
+                  borderLeft: isRtl ? '1px solid var(--border)' : 'none',
+                  paddingInlineEnd: isRtl ? 0 : '1rem',
+                  paddingInlineStart: isRtl ? '1rem' : 0,
+                }}
+              >
+                <p
                   style={{
-                    display: 'block', width: '100%', textAlign: isRtl ? 'right' : 'left',
-                    padding: '.75rem 1.1rem', marginBottom: '.5rem',
-                    borderRadius: 'var(--radius)', cursor: 'pointer', fontSize: '.9rem',
-                    fontFamily: 'var(--font)', transition: 'all .15s',
-                    border: `1.5px solid ${chosen ? 'var(--green-500)' : 'var(--border2)'}`,
-                    background: chosen ? 'var(--green-50)' : 'var(--surface2)',
-                    color: chosen ? 'var(--green-700)' : 'var(--text)',
-                    fontWeight: chosen ? 600 : 400,
-                    boxShadow: chosen ? '0 0 0 3px var(--accentGlow)' : 'none',
-                    userSelect: 'none',
-                  }}>{opt}</button>
-              );
-            })}
+                    fontWeight: 700,
+                    fontSize: '1.05rem',
+                    lineHeight: 1.8,
+                    marginBottom: q.imageUrl ? '1rem' : 0,
+                    pointerEvents: 'none',
+                    whiteSpace: 'pre-wrap',
+                  }}
+                >
+                  {q.questionText}
+                </p>
+                {q.imageUrl && (
+                  <div style={{ marginTop: '.25rem', display: 'flex', justifyContent: isRtl ? 'flex-end' : 'flex-start' }}>
+                    <div
+                      style={{
+                        width: 530,
+                        height: 400,
+                        // borderRadius: 14,
+                        overflow: 'hidden',
+                        // border: '1px solid var(--border2)',
+                        // background:
+                        //   'radial-gradient(circle at 0 0, rgba(34,197,94,.12), transparent 55%), var(--surface2)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <img
+                        src={q.imageUrl}
+                        alt={lang === 'ar' ? 'صورة السؤال' : 'Question image'}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Options */}
+              <div style={{ order: isRtl ? 1 : 2 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '.55rem' }}>
+                  {q.options.map(opt => {
+                    const chosen = answers[q.id] === opt;
+                    return (
+                      <button
+                        key={opt}
+                        onClick={() => setAnswers(prev => ({ ...prev, [q.id]: opt }))}
+                        style={{
+                          width: '100%',
+                          textAlign: isRtl ? 'right' : 'left',
+                          padding: '.75rem 1.1rem',
+                          borderRadius: 999,
+                          cursor: 'pointer',
+                          fontSize: '.9rem',
+                          fontFamily: 'var(--font)',
+                          transition: 'all .15s',
+                          border: `1.5px solid ${chosen ? 'var(--green-500)' : 'var(--border2)'}`,
+                          background: chosen
+                            ? 'linear-gradient(135deg, var(--green-50), #ecfdf3)'
+                            : 'var(--surface2)',
+                          color: chosen ? 'var(--green-800)' : 'var(--text)',
+                          fontWeight: chosen ? 600 : 400,
+                          boxShadow: chosen ? '0 0 0 3px var(--accentGlow)' : 'none',
+                          userSelect: 'none',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '.75rem',
+                        }}
+                      >
+                        <span
+                          style={{
+                            flex: 1,
+                            textAlign: isRtl ? 'right' : 'left',
+                            whiteSpace: 'pre-wrap',
+                          }}
+                        >
+                          {opt}
+                        </span>
+                        {chosen && (
+                          <span
+                            style={{
+                              width: 22,
+                              height: 22,
+                              borderRadius: '50%',
+                              background: 'var(--green-500)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'white',
+                              fontSize: '.75rem',
+                              flexShrink: 0,
+                            }}
+                          >
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
-        {/* Navigation */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: '.75rem' }}>
-          <button className="btn btn-ghost" disabled={currentIdx === 0 || !canGoBack}
-            onClick={() => setCurrentIdx(i => i - 1)}>{isRtl ? `${tr.prev} →` : `← ${tr.prev}`}</button>
-          {currentIdx < questions.length - 1
-            ? <button className="btn btn-primary" onClick={() => setCurrentIdx(i => i + 1)}>
-                {isRtl ? `← ${tr.next}` : `${tr.next} →`}
-              </button>
-            : <button className="btn btn-primary"
-                style={{ background: 'linear-gradient(135deg, var(--green-600), var(--green-700))' }}
-                onClick={() => handleFinish(false)}>✓ {tr.submitQuiz}</button>
-          }
-        </div>
       </div>
 
+      {/* Navigation fixed at bottom: prev left, next right */}
+      <div
+        style={{
+          position: 'fixed',
+          bottom: 24,
+          left: 0,
+          right: 0,
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            maxWidth: 700,
+            margin: '0 auto',
+            padding: '0 1.5rem',
+            display: 'flex',
+            justifyContent: 'space-between',
+            gap: '.75rem',
+            pointerEvents: 'auto',
+          }}
+        >
+          <button
+            className="btn btn-ghost"
+            disabled={currentIdx === 0 || !canGoBack}
+            onClick={() => setCurrentIdx(i => i - 1)}
+          >
+            {isRtl ? `${tr.prev} →` : `← ${tr.prev}`}
+          </button>
+          {currentIdx < questions.length - 1 ? (
+            <button
+              className="btn btn-primary"
+              onClick={() => setCurrentIdx(i => i + 1)}
+            >
+              {isRtl ? `← ${tr.next}` : `${tr.next} →`}
+            </button>
+          ) : (
+            <button
+              className="btn btn-primary"
+              style={{ background: 'linear-gradient(135deg, var(--green-600), var(--green-700))' }}
+              onClick={() => handleFinish(false)}
+            >
+              ✓ {tr.submitQuiz}
+            </button>
+          )}
+        </div>
+      </div>
     </div>
   );
 }

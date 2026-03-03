@@ -62,6 +62,16 @@ export const quizApi = {
       '/quizzes/extract-file', fd,
       { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 600_000 }
     ).then(r => r.data),
+
+  uploadQuestionImage: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return api.post<{ url: string }>(
+      '/quizzes/upload-image',
+      fd,
+      { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 }
+    ).then(r => r.data);
+  },
   delete: (id: number) => api.delete(`/quizzes/${id}`),
 };
 

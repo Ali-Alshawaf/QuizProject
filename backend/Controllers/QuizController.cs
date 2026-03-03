@@ -18,9 +18,10 @@ public class QuizController : ControllerBase
     private readonly AppDbContext _db;
     private readonly IQuizGenerationService _gen;
     private readonly ILogger<QuizController> _logger;
+    private readonly IWebHostEnvironment _env;
 
-    public QuizController(AppDbContext db, IQuizGenerationService gen, ILogger<QuizController> logger)
-        => (_db, _gen, _logger) = (db, gen, logger);
+    public QuizController(AppDbContext db, IQuizGenerationService gen, ILogger<QuizController> logger, IWebHostEnvironment env)
+        => (_db, _gen, _logger, _env) = (db, gen, logger, env);
 
     private int UserId => int.Parse(
         User.FindFirst(ClaimTypes.NameIdentifier)?.Value
@@ -53,7 +54,7 @@ public class QuizController : ControllerBase
             quiz.Questions.Select(q => new QuestionDto(
                 q.Id, q.QuestionText,
                 JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? [],
-                q.CorrectAnswer, q.Explanation, q.OrderIndex)).ToList()));
+                q.CorrectAnswer, q.Explanation, q.OrderIndex, q.ImageUrl)).ToList()));
     }
 
     [HttpPut("{id:int}/edit")]
@@ -64,12 +65,19 @@ public class QuizController : ControllerBase
             var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId);
             if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
+            // Prevent changing questions for quizzes that already have attempts to avoid FK conflicts
+            var hasAttempts = await _db.QuizAttempts.AnyAsync(a => a.QuizId == quiz.Id);
+            if (hasAttempts)
+            {
+                return BadRequest(new { message = "Cannot edit questions for a quiz that already has attempts. Create a new quiz instead." });
+            }
+
             quiz.Title = req.Title?.Trim() ?? quiz.Title;
             quiz.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description?.Trim();
             quiz.TimeLimitSeconds = req.TimeLimitSeconds;
             if (req.AllowPrevious.HasValue) quiz.AllowPrevious = req.AllowPrevious.Value;
 
-            // Replace questions: delete existing and add new ones
+            // Replace questions: delete existing and add new ones (safe here because no attempts exist)
             _db.Questions.RemoveRange(quiz.Questions);
 
             var questionsToAdd = req.Questions ?? new List<DTOs.EditQuestionDto>();
@@ -79,7 +87,8 @@ public class QuizController : ControllerBase
                 OptionsJson = JsonSerializer.Serialize(q.Options ?? new List<string>()),
                 CorrectAnswer = q.CorrectAnswer ?? "",
                 Explanation = q.Explanation ?? "",
-                OrderIndex = q.OrderIndex
+                OrderIndex = q.OrderIndex,
+                ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
             }).ToList();
 
             await _db.Questions.AddRangeAsync(newQuestions);
@@ -223,5 +232,35 @@ public class QuizController : ControllerBase
             _logger.LogError(ex, "File extract failed");
             return StatusCode(500, new { message = ex.Message });
         }
+    }
+
+    // ── POST /api/quizzes/upload-image ───────────────────────────
+    [HttpPost("upload-image")]
+    [RequestSizeLimit(10_000_000)]
+    public async Task<IActionResult> UploadImage(IFormFile file)
+    {
+        if (file is null || file.Length == 0)
+            return BadRequest(new { message = "No file uploaded." });
+
+        var allowed = new[] { ".png", ".jpg", ".jpeg", ".webp", ".gif" };
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!allowed.Contains(ext))
+            return BadRequest(new { message = "Unsupported image type." });
+
+        var uploadsRoot = Path.Combine(_env.ContentRootPath, "uploads");
+        if (!Directory.Exists(uploadsRoot))
+            Directory.CreateDirectory(uploadsRoot);
+
+        var fileName = $"{Guid.NewGuid():N}{ext}";
+        var filePath = Path.Combine(uploadsRoot, fileName);
+
+        await using (var stream = System.IO.File.Create(filePath))
+        {
+            await file.CopyToAsync(stream);
+        }
+
+        var baseUrl = $"{Request.Scheme}://{Request.Host}";
+        var url = $"{baseUrl}/uploads/{fileName}";
+        return Ok(new { url });
     }
 }

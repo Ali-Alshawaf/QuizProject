@@ -29,6 +29,9 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
   const [manualOptions, setManualOptions] = useState(['', '', '', '']);
   const [manualCorrect, setManualCorrect] = useState(0);
   const [manualExplanation, setManualExplanation] = useState('');
+  const [manualImageUrl, setManualImageUrl] = useState('');
+  const [manualImageUploading, setManualImageUploading] = useState(false);
+  const [manualImageFile, setManualImageFile] = useState<File | null>(null);
 
   // File mode state
   const [fileData, setFileData] = useState<File | null>(null);
@@ -62,7 +65,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
         // immediately parse questions from the extracted text
         const response = await quizApi.extractQuestions({ content: text });
         const newQs: Question[] = response.questions.map((q, i) => ({
-          id: Date.now() + i,
+          id: -(questionCount + i + 1),
           questionText: q.questionText,
           options: q.options,
           correctAnswer: q.correctAnswer,
@@ -79,7 +82,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
           const res = await quizApi.extractFromFile(fd);
           if (res.extractedText) setFileExtractedText(res.extractedText);
           const newQs: Question[] = res.questions.map((q, i) => ({
-            id: Date.now() + i,
+            id: -(questionCount + i + 1),
             questionText: q.questionText,
             options: q.options,
             correctAnswer: q.correctAnswer,
@@ -116,7 +119,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
         setImageExtractedText(text);
         const response = await quizApi.extractQuestions({ content: text });
         const newQs: Question[] = response.questions.map((q, i) => ({
-          id: Date.now() + i,
+          id: -(questionCount + i + 1),
           questionText: q.questionText,
           options: q.options,
           correctAnswer: q.correctAnswer,
@@ -132,7 +135,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
           const res = await quizApi.extractFromFile(fd);
           if (res.extractedText) setImageExtractedText(res.extractedText);
           const newQs: Question[] = res.questions.map((q, i) => ({
-            id: Date.now() + i,
+            id: -(questionCount + i + 1),
             questionText: q.questionText,
             options: q.options,
             correctAnswer: q.correctAnswer,
@@ -166,7 +169,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
       });
 
       const newQuestions: Question[] = response.questions.map((q, i) => ({
-        id: Date.now() + i,
+        id: -(questionCount + i + 1),
         questionText: q.questionText,
         options: q.options,
         correctAnswer: q.correctAnswer,
@@ -211,12 +214,13 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
     }
 
     const newQuestion: Question = {
-      id: Date.now(),
+      id: -(questionCount + 1),
       questionText: manualQuestion.trim(),
       options: manualOptions.map(o => o.trim()),
       correctAnswer: manualOptions[manualCorrect].trim(),
       explanation: manualExplanation.trim(),
       orderIndex: questionCount,
+      imageUrl: manualImageUrl.trim() || null,
     };
 
     onAdd(newQuestion);
@@ -229,6 +233,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
     setManualOptions(['', '', '', '']);
     setManualCorrect(0);
     setManualExplanation('');
+    setManualImageUrl('');
     setFileData(null);
     setFileExtractedText(null);
     setFileQuestions([]);
@@ -237,6 +242,8 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
     setImageQuestions([]);
     setError('');
     setTab('manual');
+    setManualImageUploading(false);
+    setManualImageFile(null);
   };
 
   if (!isOpen) return null;
@@ -321,6 +328,71 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 onChange={e => setManualQuestion(e.target.value)}
                 placeholder={lang === 'ar' ? 'اكتب السؤال...' : 'Enter question...'}
               />
+            </div>
+
+            <div className="field" style={{ marginBottom: '1rem' }}>
+              <label className="label">
+                {lang === 'ar' ? 'صورة السؤال (اختياري)' : 'Question image (optional)'}
+              </label>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '.6rem' }}>
+                <div>
+                  <input
+                    id="manual-image-input"
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={async e => {
+                      const file = e.target.files?.[0] ?? null;
+                      if (!file) return;
+                      setManualImageFile(file);
+                      setManualImageUploading(true);
+                      try {
+                        const res = await quizApi.uploadQuestionImage(file);
+                        setManualImageUrl(res.url);
+                      } catch (err) {
+                        console.error(err);
+                        setError(lang === 'ar' ? 'فشل رفع الصورة' : 'Failed to upload image');
+                        setManualImageFile(null);
+                        setManualImageUrl('');
+                      } finally {
+                        setManualImageUploading(false);
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-soft"
+                    onClick={() => document.getElementById('manual-image-input')?.click()}
+                    disabled={manualImageUploading}
+                    style={{ fontSize: '.85rem', padding: '.45rem .9rem' }}
+                  >
+                    {manualImageUploading
+                      ? (lang === 'ar' ? 'جاري رفع الصورة...' : 'Uploading image...')
+                      : (lang === 'ar' ? 'اختيار صورة من الجهاز' : 'Choose image from device')}
+                  </button>
+                </div>
+                {manualImageUrl && !manualImageUploading && (
+                  <div style={{ display: 'flex', justifyContent: 'flex-start' }}>
+                    <div style={{
+                      width: 200,
+                      height: 130,
+                      borderRadius: 10,
+                      overflow: 'hidden',
+                      border: '1px solid var(--border2)',
+                      background: 'var(--surface2)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center'
+                    }}>
+                      <img
+                        src={manualImageUrl}
+                        alt={lang === 'ar' ? 'معاينة الصورة' : 'Image preview'}
+                        style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="field" style={{ marginBottom: '1rem' }}>

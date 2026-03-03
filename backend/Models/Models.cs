@@ -39,6 +39,7 @@ public class Question
     public string CorrectAnswer { get; set; } = "";
     public string Explanation { get; set; } = "";
     public int OrderIndex { get; set; } = 0;
+    public string? ImageUrl { get; set; }
     public Quiz Quiz { get; set; } = null!;
 }
 
