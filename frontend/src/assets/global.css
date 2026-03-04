@@ -108,17 +108,14 @@ a:hover { text-decoration: underline; }
 /* ── The ONE scroll container ── */
 .main-content {
   flex: 1;
-  min-height: 0;       /* critical: lets flex child shrink */
   overflow-y: auto;
   overflow-x: hidden;
-  display: flex;
-  flex-direction: column;
 }
 
 /* Quiz runner: disable scroll + hide footer */
-.main-content--full {
+/* .main-content--full {
   overflow: hidden;
-}
+} */
 
 /* Stretches so footer is always pinned below content */
 .page-body {
@@ -323,18 +320,10 @@ select.input { cursor: pointer; }
    .main-content. Adding overflow:auto here creates a nested scroll
    jail that breaks sticky positioning inside pages.
 ═══════════════════════════════════════════════════════════════════ */
-.page {
-  flex: 1;
-  padding: 2.5rem 1.5rem;
-  display: flex;
-  flex-direction: column;
-}
-
+.page { padding: 2.5rem 1.5rem; }
 .page-center {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: flex; align-items: center; justify-content: center;
+  min-height: calc(100vh - 60px);
   padding: 2rem 1.5rem;
 }
 

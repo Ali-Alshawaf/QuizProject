@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LangProvider }          from './context/LangContext';
 import { Navbar }                from './components/Navbar';
-import { Footer }                from './components/Footer';
+// import { Footer }                from './components/Footer';
 import ChatPage                  from './pages/ChatPage';
 import AboutPage                 from './pages/AboutPage';
 import ContactPage               from './pages/ContactPage';
@@ -30,7 +30,7 @@ function AppRoutes() {
       <Navbar />
 
       {/* main-content scrolls; footer sits inside so it's always at bottom of content */}
-      <div className={`main-content${isFullscreen ? ' main-content--full' : ''}`}>
+      <div className="main-content" style={{ minHeight: isFullscreen ? '100vh' : 'calc(100vh - 60px)' }}>
         <div className="page-body">
           <Routes>
             <Route path="/"                  element={<ChatPage />} />
