@@ -350,7 +350,7 @@ If there is only ONE question, return an array with one object. If there are mul
             generationConfig = new
             {
                 temperature = 0.1,   // Low temperature for accurate quiz data
-                maxOutputTokens = 8192,
+                maxOutputTokens = 16384,
                 topP = 0.95,
                 responseMimeType = "application/json" // NEW: Forces the model to only output valid JSON
             }
@@ -469,7 +469,7 @@ Output ONLY the JSON array. Begin with [ and end with ].
     private static string Prompt1(string text) => $$"""
 You are a JSON API. Output ONLY a JSON array. No prose. No markdown.
 
-For every quiz question in the text, output one JSON object:
+Extract ALL quiz questions from the provided text. For every quiz question found, output one JSON object:
 {
   "QuestionText": "the full question?",
   "Options": ["A) option", "B) option", "C) option", "D) option"],
@@ -491,7 +491,7 @@ TEXT:
 Output only a JSON array. Example:
 [{"QuestionText":"What is 2+2?","Options":["A) 3","B) 4","C) 5","D) 6"],"CorrectAnswer":"B) 4","Explanation":"2+2=4."}]
 
-Convert every question in the text to this format.
+Extract ALL questions from the text and convert every one to this format.
 If options are missing, invent 3 wrong answers.
 CorrectAnswer must match an Options string exactly.
 No text outside the array.
@@ -502,9 +502,10 @@ TEXT: {{text}}
 
     private static string Prompt3(string text) => $$"""
 Output valid JSON array only. Begin with [
+Extract ALL questions from the text.
 Each item: {"QuestionText":"...","Options":["A) ...","B) ...","C) ...","D) ..."],"CorrectAnswer":"A) ...","Explanation":"..."}
 
-TEXT: {{text[..Math.Min(2000, text.Length)]}}
+TEXT: {{text}}
 """;
 
 

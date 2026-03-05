@@ -11,23 +11,30 @@ namespace QuizPlatform.API.Controllers;
 
 [ApiController]
 [Route("api/attempts")]
-[Authorize]
+[AllowAnonymous]
 public class AttemptsController : ControllerBase
 {
     private readonly AppDbContext _db;
     public AttemptsController(AppDbContext db) => _db = db;
 
-    private int UserId => int.Parse(
-        User.FindFirst(ClaimTypes.NameIdentifier)?.Value
-        ?? User.FindFirst("sub")?.Value
-        ?? throw new UnauthorizedAccessException("User ID not found in token."));
+    private int? GetUserId()
+    {
+        if (!User.Identity?.IsAuthenticated ?? true) return null;
+        return int.Parse(
+            User.FindFirst(ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value
+            ?? throw new UnauthorizedAccessException("User ID not found in token."));
+    }
 
     [HttpPost]
     public async Task<IActionResult> Submit([FromBody] SubmitAttemptRequest req)
     {
+        var userId = GetUserId();
+        if (userId == null) return BadRequest(new { message = "Please login to submit quiz attempts." });
+
         var quiz = await _db.Quizzes
             .Include(q => q.Questions)
-            .FirstOrDefaultAsync(q => q.Id == req.QuizId && (q.OwnerId == UserId || q.IsPublic));
+            .FirstOrDefaultAsync(q => q.Id == req.QuizId && (q.OwnerId == userId || q.IsPublic));
 
         if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
@@ -45,7 +52,7 @@ public class AttemptsController : ControllerBase
 
         var attempt = new QuizAttempt
         {
-            UserId           = UserId,
+            UserId           = userId.Value,
             QuizId           = req.QuizId,
             CompletedAt      = DateTime.UtcNow,
             Score            = score,
@@ -69,9 +76,12 @@ public class AttemptsController : ControllerBase
     [HttpGet("my")]
     public async Task<IActionResult> GetMine()
     {
+        var userId = GetUserId();
+        if (userId == null) return BadRequest(new { message = "Please login." });
+
         var attempts = await _db.QuizAttempts
             .Include(a => a.Quiz)
-            .Where(a => a.UserId == UserId)
+            .Where(a => a.UserId == userId.Value)
             .OrderByDescending(a => a.CompletedAt)
             .Select(a => new {
                 a.Id, a.QuizId, QuizTitle = a.Quiz.Title,

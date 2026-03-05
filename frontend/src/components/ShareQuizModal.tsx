@@ -8,9 +8,11 @@ interface ShareQuizModalProps {
   onClose: () => void;
   quizId: number;
   quizTitle: string;
+  isPublic: boolean;
+  onMakePublic?: () => void;
 }
 
-export default function ShareQuizModal({ isOpen, onClose, quizId, quizTitle }: ShareQuizModalProps) {
+export default function ShareQuizModal({ isOpen, onClose, quizId, quizTitle, isPublic, onMakePublic }: ShareQuizModalProps) {
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -108,6 +110,30 @@ export default function ShareQuizModal({ isOpen, onClose, quizId, quizTitle }: S
             {quizTitle}
           </p>
         </div>
+
+        {/* Public Warning */}
+        {!isPublic && (
+          <div style={{
+            padding: '1rem',
+            backgroundColor: '#fef3c7',
+            border: '1px solid #f59e0b',
+            borderRadius: '4px',
+            marginBottom: '1.5rem',
+          }}>
+            <p style={{ margin: 0, fontSize: '0.9rem', color: '#92400e' }}>
+              {lang === 'ar' ? 'هذا الاختبار خاص. لمشاركته، يجب أن يكون عامًا.' : 'This quiz is private. To share it, it must be public.'}
+            </p>
+            {onMakePublic && (
+              <button
+                className="btn btn-primary"
+                onClick={onMakePublic}
+                style={{ marginTop: '0.5rem', fontSize: '0.85rem' }}
+              >
+                {lang === 'ar' ? 'اجعله عامًا' : 'Make Public'}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* QR Code Section */}
         <div style={{

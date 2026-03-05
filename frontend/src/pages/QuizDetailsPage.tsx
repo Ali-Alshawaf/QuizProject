@@ -1,9 +1,18 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import { quizApi } from '../services/api';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
+import ShareQuizModal from '../components/ShareQuizModal';
 import type { QuizDetail } from '../types';
+
+const api = axios.create({ baseURL: '/api' });
+api.interceptors.request.use(cfg => {
+  const s = localStorage.getItem('auth');
+  if (s) cfg.headers.Authorization = `Bearer ${JSON.parse(s).token}`;
+  return cfg;
+});
 
 export default function QuizDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -14,6 +23,7 @@ export default function QuizDetailsPage() {
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [showShareModal, setShowShareModal] = useState(false);
 
   useEffect(() => {
     if (!id) return;
@@ -280,6 +290,9 @@ export default function QuizDetailsPage() {
             <button className="btn btn-ghost" onClick={() => navigate('/quizzes')}>
               ← {lang === 'ar' ? 'رجوع' : 'Back'}
             </button>
+            <button className="btn btn-ghost" onClick={() => setShowShareModal(true)}>
+              🔗 {lang === 'ar' ? 'مشاركة' : 'Share'}
+            </button>
             <button className="btn btn-ghost" onClick={() => navigate(`/quiz/edit/${quiz.id}`)}>
               ✎ {tr.edit}
             </button>
@@ -364,6 +377,20 @@ export default function QuizDetailsPage() {
         </div>
 
       </div>
+
+      <ShareQuizModal
+        isOpen={showShareModal}
+        onClose={() => setShowShareModal(false)}
+        quizId={quiz.id}
+        quizTitle={quiz.title}
+        isPublic={quiz.isPublic}
+        onMakePublic={() => {
+          // Update quiz to public
+          api.put(`/quizzes/${quiz.id}/edit`, { isPublic: true }).then(() => {
+            setQuiz({ ...quiz, isPublic: true });
+          }).catch(() => alert('Failed to make public'));
+        }}
+      />
     </>
   );
 }

@@ -112,6 +112,7 @@ public class EditQuizRequest
     public string? Description { get; set; }
     public int? TimeLimitSeconds { get; set; }
     public bool? AllowPrevious { get; set; }
+    public bool? IsPublic { get; set; }
     public List<EditQuestionDto> Questions { get; set; } = new();
 }
 

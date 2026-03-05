@@ -444,9 +444,22 @@ export default function QuizEditorPage() {
               <label className="label" style={{ marginBottom: '.5rem' }}>
                 {lang === 'ar' ? 'السماح بالرجوع' : 'Allow Previous'}
               </label>
-              <label className="toggle-row" onClick={() => setAllowPrev(p => !p)}>
+              <div 
+                className="toggle-row" 
+                onClick={() => setAllowPrev(p => !p)}
+                role="checkbox"
+                aria-checked={allowPrev}
+                tabIndex={0}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') setAllowPrev(p => !p); }}
+              >
                 <span className="toggle-switch">
-                  <input type="checkbox" checked={allowPrev} onChange={() => {}} />
+                  <input 
+                    type="checkbox" 
+                    checked={allowPrev} 
+                    onChange={(e) => setAllowPrev(e.target.checked)}
+                    onClick={(e) => e.stopPropagation()}
+                    style={{ pointerEvents: 'none' }}
+                  />
                   <span className="toggle-track" />
                 </span>
                 <span className="toggle-label">
@@ -454,7 +467,7 @@ export default function QuizEditorPage() {
                     ? (lang === 'ar' ? 'مفعّل' : 'Enabled')
                     : (lang === 'ar' ? 'معطّل' : 'Disabled')}
                 </span>
-              </label>
+              </div>
             </div>
           </div>
         </div>

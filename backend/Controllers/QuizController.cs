@@ -41,11 +41,15 @@ public class QuizController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [AllowAnonymous]
     public async Task<IActionResult> GetById(int id)
     {
+        int? userId = null;
+        try { userId = UserId; } catch { } // anonymous if no auth
+
         var quiz = await _db.Quizzes
             .Include(q => q.Questions.OrderBy(q => q.OrderIndex))
-            .FirstOrDefaultAsync(q => q.Id == id && (q.OwnerId == UserId || q.IsPublic));
+            .FirstOrDefaultAsync(q => q.Id == id && (userId == null ? q.IsPublic : (q.OwnerId == userId || q.IsPublic)));
 
         if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
@@ -65,33 +69,60 @@ public class QuizController : ControllerBase
             var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId);
             if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
-            // Prevent changing questions for quizzes that already have attempts to avoid FK conflicts
-            var hasAttempts = await _db.QuizAttempts.AnyAsync(a => a.QuizId == quiz.Id);
-            if (hasAttempts)
-            {
-                return BadRequest(new { message = "Cannot edit questions for a quiz that already has attempts. Create a new quiz instead." });
-            }
-
+            // Always allow editing metadata (title, description, duration, allowPrevious)
             quiz.Title = req.Title?.Trim() ?? quiz.Title;
             quiz.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description?.Trim();
             quiz.TimeLimitSeconds = req.TimeLimitSeconds;
             if (req.AllowPrevious.HasValue) quiz.AllowPrevious = req.AllowPrevious.Value;
+            if (req.IsPublic.HasValue) quiz.IsPublic = req.IsPublic.Value;
 
-            // Replace questions: delete existing and add new ones (safe here because no attempts exist)
-            _db.Questions.RemoveRange(quiz.Questions);
+            var hasAttempts = await _db.QuizAttempts.AnyAsync(a => a.QuizId == quiz.Id);
 
-            var questionsToAdd = req.Questions ?? new List<DTOs.EditQuestionDto>();
-            var newQuestions = questionsToAdd.Select(q => new Question {
-                QuizId = quiz.Id,
-                QuestionText = q.QuestionText ?? "",
-                OptionsJson = JsonSerializer.Serialize(q.Options ?? new List<string>()),
-                CorrectAnswer = q.CorrectAnswer ?? "",
-                Explanation = q.Explanation ?? "",
-                OrderIndex = q.OrderIndex,
-                ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
-            }).ToList();
+            // Handle questions
+            var questionsToProcess = req.Questions ?? new List<DTOs.EditQuestionDto>();
+            foreach (var q in questionsToProcess)
+            {
+                if (q.Id.HasValue && q.Id.Value > 0)
+                {
+                    // Existing question - only update if no attempts
+                    if (hasAttempts) continue;
 
-            await _db.Questions.AddRangeAsync(newQuestions);
+                    var existing = quiz.Questions.FirstOrDefault(x => x.Id == q.Id.Value);
+                    if (existing != null)
+                    {
+                        existing.QuestionText = q.QuestionText ?? "";
+                        existing.OptionsJson = JsonSerializer.Serialize(q.Options ?? new List<string>());
+                        existing.CorrectAnswer = q.CorrectAnswer ?? "";
+                        existing.Explanation = q.Explanation ?? "";
+                        existing.OrderIndex = q.OrderIndex;
+                        existing.ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl;
+                    }
+                }
+                else
+                {
+                    // New question - always allow adding
+                    var newQ = new Question
+                    {
+                        QuizId = quiz.Id,
+                        QuestionText = q.QuestionText ?? "",
+                        OptionsJson = JsonSerializer.Serialize(q.Options ?? new List<string>()),
+                        CorrectAnswer = q.CorrectAnswer ?? "",
+                        Explanation = q.Explanation ?? "",
+                        OrderIndex = q.OrderIndex,
+                        ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
+                    };
+                    _db.Questions.Add(newQ);
+                }
+            }
+
+            // Remove questions that are no longer in the request (only if no attempts)
+            if (!hasAttempts)
+            {
+                var requestIds = questionsToProcess.Where(q => q.Id.HasValue && q.Id.Value > 0).Select(q => q.Id.Value).ToHashSet();
+                var toRemove = quiz.Questions.Where(q => !requestIds.Contains(q.Id)).ToList();
+                _db.Questions.RemoveRange(toRemove);
+            }
+
             await _db.SaveChangesAsync();
 
             return NoContent();

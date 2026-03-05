@@ -8,79 +8,248 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
   const { score, correct, total, review } = result;
-  const scoreColor = score >= 70 ? 'var(--green-600)' : score >= 50 ? 'var(--warn)' : 'var(--danger)';
+
   const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
 
+  // Theme-aware score colors
+  const scoreStyle =
+    score >= 70
+      ? { color: 'var(--sky-700)',    bg: 'var(--sky-100)',    border: 'var(--sky-300)',    glow: 'rgba(91,180,245,.18)' }
+      : score >= 50
+      ? { color: '#92400e',           bg: '#fef3c7',           border: '#fde68a',           glow: 'rgba(245,158,11,.15)' }
+      : { color: 'var(--blush-600)',  bg: 'var(--blush-100)',  border: 'var(--blush-300)',  glow: 'rgba(240,124,160,.18)' };
+
+  // const gradeEmoji = score >= 90 ? '🏆' : score >= 70 ? '🎉' : score >= 50 ? '💪' : '📚';
+
   return (
-    <div style={{ maxWidth: 720, margin: '0 auto', padding: '2rem 1.5rem' }} dir={isRtl ? 'rtl' : 'ltr'}>
-      {/* Score card */}
-      <div className="card" style={{ textAlign: 'center', marginBottom: '2rem', padding: '2.5rem',
-        background: 'linear-gradient(135deg, var(--green-50), #fff)' }}>
-        <h2 style={{ fontWeight: 800, color: 'var(--text)', marginBottom: '1.5rem', fontSize: '1.25rem' }}>
-          {quizTitle} — {tr.results}
-        </h2>
-        <div style={{ fontSize: '5rem', fontWeight: 800, color: scoreColor, lineHeight: 1, marginBottom: '.5rem' }}>
-          {grade}
+    <div className="page" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div style={{ maxWidth: 680, margin: '0 auto' }}>
+
+        {/* ── Score hero card ── */}
+        <div style={{
+          background: `linear-gradient(135deg, var(--violet-50) 0%, var(--sky-50) 100%)`,
+          border: '1.5px solid var(--border)',
+          borderRadius: 'var(--radius-lg)',
+          padding: '2.5rem 2rem',
+          textAlign: 'center',
+          marginBottom: '2rem',
+          boxShadow: `var(--shadow), 0 0 0 4px ${scoreStyle.glow}`,
+          position: 'relative',
+          overflow: 'hidden',
+        }}>
+          {/* Decorative blobs */}
+          <div style={{
+            position: 'absolute', top: -40, right: -40,
+            width: 180, height: 180, borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(197,212,254,.4) 0%, transparent 70%)',
+            pointerEvents: 'none',
+          }} />
+          <div style={{
+            position: 'absolute', bottom: -30, left: -30,
+            width: 140, height: 140, borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(255,179,198,.25) 0%, transparent 70%)',
+            pointerEvents: 'none',
+          }} />
+
+          {/* Quiz title */}
+          <p style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--muted)',
+            letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: '.5rem' }}>
+            {quizTitle}
+          </p>
+
+          {/* Emoji */}
+          {/* <div style={{ fontSize: '2.8rem', lineHeight: 1, marginBottom: '.75rem' }}>
+            {gradeEmoji}
+          </div> */}
+
+          {/* Grade ring */}
+          <div style={{
+            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+            width: 90, height: 90, borderRadius: '50%',
+            background: scoreStyle.bg,
+            border: `3px solid ${scoreStyle.border}`,
+            fontSize: '2.4rem', fontWeight: 800,
+            color: scoreStyle.color,
+            marginBottom: '1rem',
+            boxShadow: `0 4px 16px ${scoreStyle.glow}`,
+          }}>
+            {grade}
+          </div>
+
+          {/* Score percent */}
+          <div style={{ fontSize: '2rem', fontWeight: 800, color: scoreStyle.color, lineHeight: 1, marginBottom: '.3rem' }}>
+            {score.toFixed(1)}%
+          </div>
+
+          {/* correct / total */}
+          <p style={{ color: 'var(--muted2)', fontSize: '.9rem', marginBottom: '1.75rem' }}>
+            {lang === 'ar'
+              ? `${correct} من ${total} إجابة صحيحة`
+              : `${correct} of ${total} correct`}
+          </p>
+
+          {/* Progress bar */}
+          <div style={{
+            height: 6, borderRadius: 99, background: 'var(--border)',
+            maxWidth: 320, margin: '0 auto 1.75rem', overflow: 'hidden',
+          }}>
+            <div style={{
+              height: '100%', borderRadius: 99, width: `${score}%`,
+              background: score >= 70
+                ? 'linear-gradient(90deg, var(--sky-400), var(--violet-500))'
+                : score >= 50
+                ? 'linear-gradient(90deg, #fbbf24, #f59e0b)'
+                : 'linear-gradient(90deg, var(--blush-400), var(--blush-600))',
+              transition: 'width .8s ease',
+            }} />
+          </div>
+
+          {/* Actions */}
+          <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+            <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>
+              ← {tr.backDashboard}
+            </button>
+            <button className="btn btn-ghost" onClick={() => window.location.reload()}>
+              ↺ {tr.retake}
+            </button>
+          </div>
         </div>
-        <div style={{ fontSize: '1.75rem', fontWeight: 700, color: scoreColor, marginBottom: '.5rem' }}>
-          {score.toFixed(1)}%
-        </div>
-        <p style={{ color: 'var(--muted)', fontSize: '.9rem', marginBottom: '1.75rem' }}>
-          {correct} / {total}
+
+        {/* ── Section title ── */}
+        <p style={{
+          fontSize: '.72rem', fontWeight: 700, letterSpacing: '.1em',
+          textTransform: 'uppercase', color: 'var(--muted2)',
+          marginBottom: '1rem',
+        }}>
+          {lang === 'ar' ? 'مراجعة الإجابات' : 'Answer Review'} · {total} {lang === 'ar' ? 'سؤال' : 'questions'}
         </p>
-        <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+
+        {/* ── Question review cards ── */}
+        {review.map((item, i) => {
+          const skipped  = item.selectedAnswer === null;
+          const correct2 = !skipped && item.isCorrect;
+          const wrong    = !skipped && !item.isCorrect;
+
+          const cardBorder = correct2
+            ? 'var(--sky-400)'
+            : wrong
+            ? 'var(--blush-400)'
+            : 'var(--border2)';
+
+          const cardBg = correct2
+            ? 'rgba(194,231,254,0.08)'
+            : wrong
+            ? 'rgba(255,179,198,0.08)'
+            : 'rgba(255,255,255,0.6)';
+
+          return (
+            <div key={item.questionId} style={{
+              background: cardBg,
+              border: `1.5px solid ${cardBorder}`,
+              borderRadius: 'var(--radius)',
+              padding: '1.25rem',
+              marginBottom: '.85rem',
+              backdropFilter: 'blur(10px)',
+              boxShadow: 'var(--shadow-sm)',
+            }}>
+
+              {/* Question header */}
+              <div style={{ display: 'flex', justifyContent: 'space-between',
+                alignItems: 'center', marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
+                <span style={{ fontSize: '.72rem', fontWeight: 700,
+                  color: 'var(--muted)', letterSpacing: '.05em' }}>
+                  Q{i + 1}
+                </span>
+                <span className={
+                  skipped  ? 'badge badge-muted' :
+                  correct2 ? 'badge badge-green'  :
+                             'badge badge-danger'
+                }>
+                  {skipped ? (lang === 'ar' ? '— تخطى' : '— Skipped')
+                  : correct2 ? `✓ ${tr.correctLabel}`
+                  : `✗ ${tr.wrongLabel}`}
+                </span>
+              </div>
+
+              {/* Question text */}
+              <p style={{ fontWeight: 600, fontSize: '.9rem', lineHeight: 1.6,
+                color: 'var(--text)', marginBottom: '1rem' }}>
+                {item.questionText}
+              </p>
+
+              {/* Options */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
+                {item.options.map(opt => {
+                  const isRight  = opt === item.correctAnswer;
+                  const isChosen = opt === item.selectedAnswer;
+
+                  let bg      = 'rgba(255,255,255,0.5)';
+                  let border2 = 'var(--border)';
+                  let color   = 'var(--muted)';
+                  let label   = '';
+
+                  if (isRight) {
+                    bg = 'rgba(194,231,254,0.35)'; border2 = 'var(--sky-400)'; color = 'var(--sky-800)';
+                    label = `✓ ${tr.correctLabel}`;
+                  }
+                  if (isChosen && !isRight) {
+                    bg = 'rgba(255,179,198,0.25)'; border2 = 'var(--blush-400)'; color = 'var(--blush-600)';
+                    label = `✗ ${tr.yourAnswer}`;
+                  }
+                  if (isChosen && isRight) {
+                    bg = 'rgba(194,231,254,0.45)'; border2 = 'var(--sky-500)'; color = 'var(--sky-800)';
+                    label = `✓ ${tr.correctLabel}`;
+                  }
+
+                  return (
+                    <div key={opt} style={{
+                      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                      padding: '.5rem .9rem', borderRadius: 10,
+                      border: `1.5px solid ${border2}`,
+                      background: bg, color, fontSize: '.85rem',
+                      transition: 'all .15s',
+                    }}>
+                      <span style={{ fontWeight: isRight || isChosen ? 600 : 400 }}>{opt}</span>
+                      {label && (
+                        <span style={{ fontSize: '.7rem', fontWeight: 700,
+                          flexShrink: 0, marginInlineStart: '.5rem' }}>
+                          {label}
+                        </span>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Explanation */}
+              {item.explanation && (
+                <div style={{
+                  marginTop: '.9rem', padding: '.75rem 1rem',
+                  background: 'rgba(197,212,254,0.2)',
+                  border: '1px solid var(--violet-300)',
+                  borderRadius: 10, fontSize: '.82rem', lineHeight: 1.7,
+                  color: 'var(--text2)',
+                }}>
+                  <span style={{ color: 'var(--violet-600)', fontWeight: 700 }}>💡 {tr.explanation2}: </span>
+                  {item.explanation}
+                </div>
+              )}
+            </div>
+          );
+        })}
+
+        {/* ── Bottom CTA ── */}
+        <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center',
+          padding: '1.5rem 0 .5rem', flexWrap: 'wrap' }}>
           <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>
-            {tr.backDashboard}
+            ← {tr.backDashboard}
           </button>
           <button className="btn btn-ghost" onClick={() => window.location.reload()}>
-            {tr.retake}
+            ↺ {tr.retake}
           </button>
         </div>
-      </div>
 
-      {review.map((item, i) => {
-        const skipped = item.selectedAnswer === null;
-        const border  = skipped ? 'var(--border)' : item.isCorrect ? 'var(--green-400)' : 'var(--danger)';
-        return (
-          <div key={item.questionId} className="card"
-            style={{ marginBottom: '1rem', borderLeft: `3px solid ${border}`, padding: '1.25rem' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '.6rem', flexWrap: 'wrap', gap: '.5rem' }}>
-              <span style={{ color: 'var(--muted)', fontSize: '.75rem', fontWeight: 600 }}>Q{i + 1}</span>
-              <span className={`badge ${skipped ? 'badge-muted' : item.isCorrect ? 'badge-green' : 'badge-danger'}`}>
-                {skipped ? tr.skippedLabel : item.isCorrect ? tr.correctLabel : tr.wrongLabel}
-              </span>
-            </div>
-            <p style={{ fontWeight: 600, marginBottom: '1rem', lineHeight: 1.55 }}>{item.questionText}</p>
-            {item.options.map(opt => {
-              const isRight = opt === item.correctAnswer;
-              const isChosen = opt === item.selectedAnswer;
-              return (
-                <div key={opt} style={{
-                  padding: '.45rem .9rem', borderRadius: 8, marginBottom: '.35rem', fontSize: '.87rem',
-                  border: `1.5px solid ${isRight ? 'var(--green-400)' : isChosen ? 'var(--danger)' : 'var(--border)'}`,
-                  background: isRight ? 'var(--green-50)' : isChosen ? '#fee2e2' : 'transparent',
-                  color: isRight ? 'var(--green-700)' : isChosen ? '#991b1b' : 'var(--muted)',
-                  display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                }}>
-                  <span>{opt}</span>
-                  <span style={{ fontSize: '.72rem', fontWeight: 600 }}>
-                    {isRight && tr.correctLabel}
-                    {isChosen && !isRight && tr.yourAnswer}
-                  </span>
-                </div>
-              );
-            })}
-            {item.explanation && (
-              <div style={{ marginTop: '.85rem', padding: '.8rem 1rem',
-                background: 'var(--green-50)', borderRadius: 8, fontSize: '.84rem',
-                lineHeight: 1.65, borderLeft: '3px solid var(--green-400)' }}>
-                <strong style={{ color: 'var(--green-700)' }}>💡 {tr.explanation2}: </strong>
-                {item.explanation}
-              </div>
-            )}
-          </div>
-        );
-      })}
+      </div>
     </div>
   );
 }
