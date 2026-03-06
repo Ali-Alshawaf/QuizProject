@@ -1,7 +1,5 @@
 import { useState, useRef, ChangeEvent, KeyboardEvent, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import LoginModal from '../components/LoginModal';
-import RegisterModal from '../components/RegisterModal';
 import axios from 'axios';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
@@ -47,8 +45,7 @@ export default function ChatPage() {
   const tr                  = useT(lang);
   const navigate            = useNavigate();
 
-  const [showLogin, setShowLogin]       = useState(false);
-  const [showRegister, setShowRegister] = useState(false);
+  // login/register modals are handled globally via events
   const [mode, setMode]                 = useState<Mode>('ai');
   const [dropOpen, setDropOpen]         = useState(false);
   const fileInputRef                    = useRef<HTMLInputElement>(null);
@@ -189,16 +186,6 @@ export default function ChatPage() {
     if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) handleSubmit();
   };
 
-  useEffect(() => {
-    const openLogin = () => setShowLogin(true);
-    const openRegister = () => setShowRegister(true);
-    window.addEventListener('open-login', openLogin as any);
-    window.addEventListener('open-register', openRegister as any);
-    return () => {
-      window.removeEventListener('open-login', openLogin as any);
-      window.removeEventListener('open-register', openRegister as any);
-    };
-  }, []);
 
   const canSubmit = mode === 'ai'
     ? subject.trim().length > 0
@@ -239,8 +226,6 @@ export default function ChatPage() {
   // ── Main render ──────────────────────────────────────────────────
   return (
     <>
-      <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />
-      <RegisterModal isOpen={showRegister} onClose={() => setShowRegister(false)} />
 
       <div className="chat-wrap" dir={isRtl ? 'rtl' : 'ltr'}>
 
@@ -494,7 +479,7 @@ export default function ChatPage() {
                   className="btn btn-primary"
                   style={{ gap: '.5rem', padding: '.6rem 1.4rem', fontSize: '.9rem' }}
                   onClick={() => {
-                    if (!isAuthenticated) { setShowLogin(true); }
+                    if (!isAuthenticated) { window.dispatchEvent(new CustomEvent('open-login')); }
                     else { handleSubmit(); }
                   }}
                   disabled={loading || !canSubmit}

@@ -6,7 +6,6 @@ import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import { useAuth } from '../context/AuthContext';
 import ShareQuizModal from '../components/ShareQuizModal';
-import LoginModal from '../components/LoginModal';
 import type { QuizDetail } from '../types';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -73,7 +72,7 @@ export default function QuizDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showShareModal, setShowShareModal] = useState(false);
-  const [showLoginModal, setShowLoginModal] = useState(false);
+  // login modal handled globally via events
   
   const isOwner = quiz && userId ? quiz.ownerId === userId : false;
 
@@ -360,7 +359,7 @@ export default function QuizDetailsPage() {
                 ▶ {tr.startQuiz}
               </button>
             ) : (
-              <button className="btn btn-primary" onClick={() => setShowLoginModal(true)} title="Login to take quiz">
+              <button className="btn btn-primary" onClick={() => window.dispatchEvent(new CustomEvent('open-login'))} title="Login to take quiz">
                 ▶ {tr.startQuiz}
               </button>
             )}
@@ -436,7 +435,7 @@ export default function QuizDetailsPage() {
                 : ` · ${lang === 'ar' ? 'بدون حد زمني' : 'No time limit'}`}
             </p>
           </div>
-          <button className="btn-white" onClick={() => isAuthenticated ? navigate(`/quiz/${quiz.id}`) : setShowLoginModal(true)}>
+          <button className="btn-white" onClick={() => isAuthenticated ? navigate(`/quiz/${quiz.id}`) : window.dispatchEvent(new CustomEvent('open-login'))}>
             ▶ {isAuthenticated ? tr.startQuiz : (lang === 'ar' ? 'تسجيل الدخول' : 'Login')}
           </button>
         </div>
@@ -457,10 +456,6 @@ export default function QuizDetailsPage() {
         }}
       />
 
-      <LoginModal
-        isOpen={showLoginModal}
-        onClose={() => setShowLoginModal(false)}
-      />
     </>
   );
 }

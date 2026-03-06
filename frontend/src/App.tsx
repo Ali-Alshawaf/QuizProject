@@ -1,8 +1,11 @@
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import { useState, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LangProvider }          from './context/LangContext';
 import { Navbar }                from './components/Navbar';
 import { Footer }                from './components/Footer';
+import LoginModal                from './components/LoginModal';
+import RegisterModal             from './components/RegisterModal';
 import ChatPage                  from './pages/ChatPage';
 import AboutPage                 from './pages/AboutPage';
 import ContactPage               from './pages/ContactPage';
@@ -25,9 +28,25 @@ function AppRoutes() {
   const location = useLocation();
   const isFullscreen = FULLSCREEN_ROUTES.some(r => location.pathname.startsWith(r));
 
+  const [showLogin, setShowLogin] = useState(false);
+  const [showRegister, setShowRegister] = useState(false);
+
+  useEffect(() => {
+    const openLogin = () => setShowLogin(true);
+    const openRegister = () => setShowRegister(true);
+    window.addEventListener('open-login', openLogin as any);
+    window.addEventListener('open-register', openRegister as any);
+    return () => {
+      window.removeEventListener('open-login', openLogin as any);
+      window.removeEventListener('open-register', openRegister as any);
+    };
+  }, []);
+
   return (
     <div className="app-shell">
       <Navbar />
+      <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />
+      <RegisterModal isOpen={showRegister} onClose={() => setShowRegister(false)} />
 
       {/* main-content scrolls; footer sits inside so it's always at bottom of content */}
       <div className="main-content" style={{ minHeight: isFullscreen ? '100vh' : 'calc(100vh - 60px)' }}>

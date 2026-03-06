@@ -1,19 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
-
-/* ─── Intersection observer hook ───────────────────────────── */
-function useInView(threshold = 0.15) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const obs = new IntersectionObserver(
-      ([e]) => { if (e.isIntersecting) { setInView(true); obs.disconnect(); } },
-      { threshold }
-    );
-    if (ref.current) obs.observe(ref.current);
-    return () => obs.disconnect();
-  }, [threshold]);
-  return { ref, inView };
-}
+import { useEffect, useState } from 'react';
+import useInView from '../hooks/useInView';
 
 /* ─── Feature card ──────────────────────────────────────────── */
 function FeatureCard({ icon, title, desc, delay, inView }: {
