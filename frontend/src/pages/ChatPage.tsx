@@ -129,8 +129,23 @@ export default function ChatPage() {
         setError(ar ? 'يرجى إدخال اسم الاختبار' : 'Please enter a quiz name.');
         return;
       }
-      // Navigate to editor with manual creation flag
-      navigate('/quiz/create', { state: { name: quizName, description: quizDesc } });
+      
+      // Create empty quiz and navigate to editor
+      setLoading(true);
+      try {
+        const res = await quizApi.createEmpty({
+          title: quizName.trim(),
+          description: quizDesc.trim() || undefined,
+        });
+        navigate(`/quiz/edit/${res.id}`);
+      } catch (err) {
+        const msg = axios.isAxiosError(err)
+          ? (err.response?.data?.message ?? `Error ${err.response?.status}`)
+          : tr.errGeneral;
+        setError(msg);
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 

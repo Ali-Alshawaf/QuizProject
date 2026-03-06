@@ -81,7 +81,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
       const res = await attemptApi.submit({
         quizId: quiz.id,
         timeTakenSeconds: Math.floor((Date.now() - startTime) / 1000),
-        answers: questions.map(q => ({ questionId: q.id, selectedAnswer: answers[q.id] ?? null })),
+        answers: questions.map(q => ({ questionId: q.id!, selectedAnswer: answers[q.id!] ?? null })),
       });
       setResult(res); setPhase('review');
     } catch {
@@ -209,7 +209,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
           <div style={{ display: 'flex', gap: 3, marginBottom: '6px' }}>
             {questions.map((qItem, i) => {
               const isActive   = i === currentIdx;
-              const isAnswered = answers[qItem.id] !== undefined;
+              const isAnswered = answers[qItem.id!] !== undefined;
               return (
                 <div
                   key={qItem.id}
@@ -308,12 +308,12 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
                 {q.options.map((opt, oi) => {
-                  const chosen = answers[q.id] === opt;
+                  const chosen = answers[q.id!] === opt;
                   const letters = ['A','B','C','D','E'];
                   return (
                     <button
                       key={opt}
-                      onClick={() => setAnswers(prev => ({ ...prev, [q.id]: opt }))}
+                      onClick={() => setAnswers(prev => ({ ...prev, [q.id!]: opt }))}
                       style={{
                         width: '100%',
                         textAlign: isRtl ? 'right' : 'left',

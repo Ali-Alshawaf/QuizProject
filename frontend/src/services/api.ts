@@ -18,6 +18,11 @@ export const quizApi = {
   getAll:  ()           => api.get<QuizSummary[]>('/quizzes').then(r => r.data),
   getById: (id: number) => api.get<QuizDetail>(`/quizzes/${id}`).then(r => r.data),
 
+  createEmpty: (body: { title: string; description?: string }) =>
+    api.post<{ id: number }>(
+      '/quizzes/create-empty', body
+    ).then(r => r.data),
+
   generateFromFile: (fd: FormData) =>
     api.post<{ id: number; questionCount: number }>(
       '/quizzes/generate', fd,

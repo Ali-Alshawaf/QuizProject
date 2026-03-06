@@ -80,6 +80,8 @@ public class QuizController : ControllerBase
 
             // Handle questions
             var questionsToProcess = req.Questions ?? new List<DTOs.EditQuestionDto>();
+            var addedQuestions = new HashSet<Question>(); // Track newly added questions
+            
             foreach (var q in questionsToProcess)
             {
                 if (q.Id.HasValue && q.Id.Value > 0)
@@ -111,7 +113,8 @@ public class QuizController : ControllerBase
                         OrderIndex = q.OrderIndex,
                         ImageUrl = string.IsNullOrWhiteSpace(q.ImageUrl) ? null : q.ImageUrl
                     };
-                    _db.Questions.Add(newQ);
+                    quiz.Questions.Add(newQ);
+                    addedQuestions.Add(newQ); // Track newly added questions
                 }
             }
 
@@ -119,7 +122,7 @@ public class QuizController : ControllerBase
             if (!hasAttempts)
             {
                 var requestIds = questionsToProcess.Where(q => q.Id.HasValue && q.Id.Value > 0).Select(q => q.Id.Value).ToHashSet();
-                var toRemove = quiz.Questions.Where(q => !requestIds.Contains(q.Id)).ToList();
+                var toRemove = quiz.Questions.Where(q => !addedQuestions.Contains(q) && !requestIds.Contains(q.Id)).ToList();
                 _db.Questions.RemoveRange(toRemove);
             }
 
@@ -197,6 +200,28 @@ public class QuizController : ControllerBase
             _db.Quizzes.Remove(quiz); await _db.SaveChangesAsync();
             return StatusCode(500, new { message = ex.Message });
         }
+    }
+
+    // ── POST /api/quizzes/create-empty  (manual quiz creation) ─────────────────────
+    [HttpPost("create-empty")]
+    public async Task<IActionResult> CreateEmpty([FromBody] CreateEmptyQuizRequest req)
+    {
+        if (string.IsNullOrWhiteSpace(req.Title))
+            return BadRequest(new { message = "Title is required." });
+
+        var quiz = new Quiz
+        {
+            OwnerId = UserId,
+            Title = req.Title.Trim(),
+            Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
+            TimeLimitSeconds = null,
+            IsPublic = false
+        };
+
+        _db.Quizzes.Add(quiz);
+        await _db.SaveChangesAsync();
+
+        return Ok(new { id = quiz.Id });
     }
 
     // ── POST /api/quizzes/extract-question  (extract single question from content) ─────────────────────

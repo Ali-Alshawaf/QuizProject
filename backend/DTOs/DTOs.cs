@@ -29,6 +29,13 @@ public class GenerateFromTextRequest
     public bool IsPublic { get; set; } = false;
 }
 
+// Manual quiz creation
+public class CreateEmptyQuizRequest
+{
+    public string Title { get; set; } = "";
+    public string? Description { get; set; }
+}
+
 // Extract single question from content
 public class ExtractQuestionRequest
 {
