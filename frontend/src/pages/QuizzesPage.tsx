@@ -23,8 +23,13 @@ export default function QuizzesPage() {
   const handleDelete = async (id: number) => {
     const msg = lang === 'ar' ? 'هل تريد حذف هذا الاختبار؟' : 'Delete this quiz?';
     if (!confirm(msg)) return;
-    await quizApi.delete(id);
-    setQuizzes(prev => prev.filter(q => q.id !== id));
+    try {
+      await quizApi.delete(id);
+      setQuizzes(prev => prev.filter(q => q.id !== id));
+    } catch (error) {
+      console.error('Delete failed:', error);
+      alert(lang === 'ar' ? 'فشل في حذف الاختبار. يرجى المحاولة مرة أخرى.' : 'Failed to delete quiz. Please try again.');
+    }
   };
 
   const fmt = (iso: string) =>

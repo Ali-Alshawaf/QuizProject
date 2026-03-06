@@ -41,10 +41,10 @@ public class AppDbContext : DbContext
              .HasForeignKey(a => a.UserId)
              .OnDelete(DeleteBehavior.NoAction);
 
-            // NoAction on Quiz for the same reason
+            // CASCADE on Quiz: deleting a quiz deletes its attempts
             e.HasOne(a => a.Quiz).WithMany(q => q.Attempts)
              .HasForeignKey(a => a.QuizId)
-             .OnDelete(DeleteBehavior.NoAction);
+             .OnDelete(DeleteBehavior.Cascade);
 
             e.HasIndex(a => a.UserId);
             e.Property(a => a.Score).HasColumnType("decimal(5,2)");

@@ -32,7 +32,7 @@ public class QuizController : ControllerBase
     public async Task<IActionResult> GetAll()
     {
         var list = await _db.Quizzes
-            .Where(q => q.OwnerId == UserId || q.IsPublic)
+            .Where(q => (q.OwnerId == UserId || q.IsPublic) && !q.IsDeleted)
             .Select(q => new QuizSummaryDto(
                 q.Id, q.Title, q.Description,
                 q.Questions.Count, q.TimeLimitSeconds, q.IsPublic, q.CreatedAt))
@@ -49,7 +49,7 @@ public class QuizController : ControllerBase
 
         var quiz = await _db.Quizzes
             .Include(q => q.Questions.OrderBy(q => q.OrderIndex))
-            .FirstOrDefaultAsync(q => q.Id == id && (userId == null ? q.IsPublic : (q.OwnerId == userId || q.IsPublic)));
+            .FirstOrDefaultAsync(q => q.Id == id && !q.IsDeleted && (userId == null ? q.IsPublic : (q.OwnerId == userId || q.IsPublic)));
 
         if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
@@ -66,7 +66,7 @@ public class QuizController : ControllerBase
     {
         try
         {
-            var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId);
+            var quiz = await _db.Quizzes.Include(q => q.Questions).FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId && !q.IsDeleted);
             if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
             // Always allow editing metadata (title, description, duration, allowPrevious)
@@ -246,9 +246,10 @@ public class QuizController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
-        var quiz = await _db.Quizzes.FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId);
+        var quiz = await _db.Quizzes.FirstOrDefaultAsync(q => q.Id == id && q.OwnerId == UserId && !q.IsDeleted);
         if (quiz is null) return NotFound();
-        _db.Quizzes.Remove(quiz);
+        quiz.IsDeleted = true;
+        quiz.DeletedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
         return NoContent();
     }
