@@ -2,7 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LangProvider }          from './context/LangContext';
 import { Navbar }                from './components/Navbar';
-// import { Footer }                from './components/Footer';
+import { Footer }                from './components/Footer';
 import ChatPage                  from './pages/ChatPage';
 import AboutPage                 from './pages/AboutPage';
 import ContactPage               from './pages/ContactPage';
@@ -45,7 +45,7 @@ function AppRoutes() {
         </div>
 
         {/* Footer only on non-fullscreen pages */}
-        {/* {!isFullscreen && <Footer />} */}
+        {!isFullscreen && <Footer />}
       </div>
     </div>
   );

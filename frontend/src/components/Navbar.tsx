@@ -49,8 +49,8 @@ export function Navbar() {
               </Link>
             </>
           )}
-            <Link to="/about" className={`nav-link ${isActive('/about') ? 'active' : ''}`}>{tr.about}</Link>
-            <Link to="/contact" className={`nav-link ${isActive('/contact') ? 'active' : ''}`}>{tr.contact}</Link>
+            {/* <Link to="/about" className={`nav-link ${isActive('/about') ? 'active' : ''}`}>{tr.about}</Link>
+            <Link to="/contact" className={`nav-link ${isActive('/contact') ? 'active' : ''}`}>{tr.contact}</Link> */}
           
         </nav>
 
