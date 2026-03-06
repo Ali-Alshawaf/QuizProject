@@ -26,7 +26,8 @@ const FULLSCREEN_ROUTES = ['/quiz/'];
 
 function AppRoutes() {
   const location = useLocation();
-  const isFullscreen = FULLSCREEN_ROUTES.some(r => location.pathname.startsWith(r));
+  // Only hide header/footer for quiz taking (/quiz/:id), not for edit or details pages
+  const isFullscreen = location.pathname.match(/^\/quiz\/\d+$/);
 
   const [showLogin, setShowLogin] = useState(false);
   const [showRegister, setShowRegister] = useState(false);
@@ -44,7 +45,8 @@ function AppRoutes() {
 
   return (
     <div className="app-shell">
-      <Navbar />
+      {/* Navbar only on non-fullscreen pages */}
+      {!isFullscreen && <Navbar />}
       <LoginModal isOpen={showLogin} onClose={() => setShowLogin(false)} />
       <RegisterModal isOpen={showRegister} onClose={() => setShowRegister(false)} />
 
