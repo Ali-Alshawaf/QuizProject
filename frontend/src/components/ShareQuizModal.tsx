@@ -19,12 +19,12 @@ export default function ShareQuizModal({ isOpen, onClose, quizId, quizTitle, isP
   const [qrGenerated, setQrGenerated] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const quizUrl = `${window.location.origin}/quiz/details/${quizId}`;
+  const quizUrl = `${window.location.origin}/quiz/${quizId}`;
 
   useEffect(() => {
     if (isOpen && canvasRef.current) {
       QRCode.toCanvas(canvasRef.current, quizUrl, {
-        width: 150,
+        width: 250,
         margin: 1,
         color: {
           dark: '#000000',
@@ -59,30 +59,27 @@ export default function ShareQuizModal({ isOpen, onClose, quizId, quizTitle, isP
   if (!isOpen) return null;
 
   return (
-    <div 
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0,0,0,0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onClose();
-        }
-      }}
-    >
+    <div style={{
+      position: 'fixed',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: 'rgba(0,0,0,0.5)',
+      backdropFilter: 'blur(8px)',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 1000,
+    }}>
       <div className="card" style={{
         width: '90%',
-        maxWidth: '350px',
-        padding: '1.5rem',
+        maxWidth: '600px',
+        maxHeight: '600px',
+        padding: '2rem',
         direction: isRtl ? 'rtl' : 'ltr',
+        overflowY: 'auto',
+        backgroundColor: 'rgba(255, 255, 255, 0.95)',
       }}>
         {/* Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>

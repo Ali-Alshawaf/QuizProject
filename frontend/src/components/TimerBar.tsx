@@ -2,7 +2,7 @@ export function TimerBar({ remaining, total }: { remaining: number; total: numbe
   const pct   = Math.max(0, (remaining / total) * 100);
   const mm    = String(Math.floor(remaining / 60)).padStart(2, '0');
   const ss    = String(remaining % 60).padStart(2, '0');
-  const color = pct > 40 ? 'var(--success)' : pct > 20 ? 'var(--warn)' : 'var(--danger)';
+  const color = pct > 40 ? 'rgb(46, 159, 224)' : pct > 20 ? 'var(--warn)' : 'var(--danger)';
   return (
     <div className="timer-bar-wrap">
       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>

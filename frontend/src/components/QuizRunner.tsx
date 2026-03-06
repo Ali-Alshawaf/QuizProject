@@ -279,9 +279,9 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
                 cursor: (canGoBack || i >= currentIdx) ? 'pointer' : 'default',
                 transition: 'background .2s, transform .1s',
                 background: i === currentIdx
-                  ? '#ededf1'
+                  ? 'rgba(79,93,192)'
                   : answers[qItem.id] !== undefined
-                  ? '#f5f5f7'
+                  ? 'rgb(46, 159, 224)'
                   : 'rgba(79,93,192,.15)',
                 transform: i === currentIdx ? 'scaleY(1.4)' : 'scaleY(1)',
               }}
