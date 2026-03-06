@@ -9,17 +9,16 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
   const tr = useT(lang);
   const { score, correct, total, review } = result;
 
-  const grade = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
+  const grade   = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
+  const skipped = review.filter(r => r.selectedAnswer === null).length;
+  const wrong   = total - correct - skipped;
 
-  // Theme-aware score colors
   const scoreStyle =
     score >= 70
-      ? { color: 'var(--sky-700)',    bg: 'var(--sky-100)',    border: 'var(--sky-300)',    glow: 'rgba(91,180,245,.18)' }
+      ? { color: 'var(--sky-700)',   bg: 'var(--sky-100)',   border: 'var(--sky-300)',   glow: 'rgba(91,180,245,.18)' }
       : score >= 50
-      ? { color: '#92400e',           bg: '#fef3c7',           border: '#fde68a',           glow: 'rgba(245,158,11,.15)' }
-      : { color: 'var(--blush-600)',  bg: 'var(--blush-100)',  border: 'var(--blush-300)',  glow: 'rgba(240,124,160,.18)' };
-
-  // const gradeEmoji = score >= 90 ? '🏆' : score >= 70 ? '🎉' : score >= 50 ? '💪' : '📚';
+      ? { color: '#92400e',          bg: '#fef3c7',          border: '#fde68a',          glow: 'rgba(245,158,11,.15)' }
+      : { color: 'var(--blush-600)', bg: 'var(--blush-100)', border: 'var(--blush-300)', glow: 'rgba(240,124,160,.18)' };
 
   return (
     <div className="page" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -27,7 +26,7 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
 
         {/* ── Score hero card ── */}
         <div style={{
-          background: `linear-gradient(135deg, var(--violet-50) 0%, var(--sky-50) 100%)`,
+          background: 'linear-gradient(135deg, var(--violet-50) 0%, var(--sky-50) 100%)',
           border: '1.5px solid var(--border)',
           borderRadius: 'var(--radius-lg)',
           padding: '2.5rem 2rem',
@@ -39,39 +38,29 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
         }}>
           {/* Decorative blobs */}
           <div style={{
-            position: 'absolute', top: -40, right: -40,
-            width: 180, height: 180, borderRadius: '50%',
+            position: 'absolute', top: -40, right: -40, width: 180, height: 180,
+            borderRadius: '50%', pointerEvents: 'none',
             background: 'radial-gradient(circle, rgba(197,212,254,.4) 0%, transparent 70%)',
-            pointerEvents: 'none',
           }} />
           <div style={{
-            position: 'absolute', bottom: -30, left: -30,
-            width: 140, height: 140, borderRadius: '50%',
+            position: 'absolute', bottom: -30, left: -30, width: 140, height: 140,
+            borderRadius: '50%', pointerEvents: 'none',
             background: 'radial-gradient(circle, rgba(255,179,198,.25) 0%, transparent 70%)',
-            pointerEvents: 'none',
           }} />
 
           {/* Quiz title */}
           <p style={{ fontSize: '.78rem', fontWeight: 600, color: 'var(--muted)',
-            letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: '.5rem' }}>
+            letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: '.75rem' }}>
             {quizTitle}
           </p>
-
-          {/* Emoji */}
-          {/* <div style={{ fontSize: '2.8rem', lineHeight: 1, marginBottom: '.75rem' }}>
-            {gradeEmoji}
-          </div> */}
 
           {/* Grade ring */}
           <div style={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             width: 90, height: 90, borderRadius: '50%',
-            background: scoreStyle.bg,
-            border: `3px solid ${scoreStyle.border}`,
-            fontSize: '2.4rem', fontWeight: 800,
-            color: scoreStyle.color,
-            marginBottom: '1rem',
-            boxShadow: `0 4px 16px ${scoreStyle.glow}`,
+            background: scoreStyle.bg, border: `3px solid ${scoreStyle.border}`,
+            fontSize: '2.4rem', fontWeight: 800, color: scoreStyle.color,
+            marginBottom: '1rem', boxShadow: `0 4px 16px ${scoreStyle.glow}`,
           }}>
             {grade}
           </div>
@@ -80,13 +69,60 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
           <div style={{ fontSize: '2rem', fontWeight: 800, color: scoreStyle.color, lineHeight: 1, marginBottom: '.3rem' }}>
             {score.toFixed(1)}%
           </div>
-
-          {/* correct / total */}
-          <p style={{ color: 'var(--muted2)', fontSize: '.9rem', marginBottom: '1.75rem' }}>
-            {lang === 'ar'
-              ? `${correct} من ${total} إجابة صحيحة`
-              : `${correct} of ${total} correct`}
+          <p style={{ color: 'var(--muted2)', fontSize: '.9rem', marginBottom: '1.5rem' }}>
+            {lang === 'ar' ? `${correct} من ${total} إجابة صحيحة` : `${correct} of ${total} correct`}
           </p>
+
+          {/* ── Stats row: correct / wrong / skipped ── */}
+          <div style={{
+            display: 'flex', justifyContent: 'center', gap: '.75rem',
+            flexWrap: 'wrap', marginBottom: '1.5rem',
+          }}>
+            {/* Correct */}
+            <div style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center',
+              background: 'rgba(194,231,254,0.35)', border: '1.5px solid var(--sky-300)',
+              borderRadius: 12, padding: '.6rem 1.1rem', minWidth: 80,
+            }}>
+              <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--sky-700)', lineHeight: 1 }}>
+                {correct}
+              </span>
+              <span style={{ fontSize: '.68rem', fontWeight: 600, color: 'var(--sky-600)',
+                marginTop: '.2rem', letterSpacing: '.04em' }}>
+                {lang === 'ar' ? '✓ صحيح' : '✓ Correct'}
+              </span>
+            </div>
+
+            {/* Wrong */}
+            <div style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center',
+              background: 'rgba(255,179,198,0.25)', border: '1.5px solid var(--blush-300)',
+              borderRadius: 12, padding: '.6rem 1.1rem', minWidth: 80,
+            }}>
+              <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--blush-600)', lineHeight: 1 }}>
+                {wrong}
+              </span>
+              <span style={{ fontSize: '.68rem', fontWeight: 600, color: 'var(--blush-500)',
+                marginTop: '.2rem', letterSpacing: '.04em' }}>
+                {lang === 'ar' ? '✗ خطأ' : '✗ Wrong'}
+              </span>
+            </div>
+
+            {/* Skipped */}
+            <div style={{
+              display: 'flex', flexDirection: 'column', alignItems: 'center',
+              background: 'rgba(163,180,253,0.15)', border: '1.5px solid var(--border2)',
+              borderRadius: 12, padding: '.6rem 1.1rem', minWidth: 80,
+            }}>
+              <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--muted)', lineHeight: 1 }}>
+                {skipped}
+              </span>
+              <span style={{ fontSize: '.68rem', fontWeight: 600, color: 'var(--muted2)',
+                marginTop: '.2rem', letterSpacing: '.04em' }}>
+                {lang === 'ar' ? '— تخطى' : '— Skipped'}
+              </span>
+            </div>
+          </div>
 
           {/* Progress bar */}
           <div style={{
@@ -118,62 +154,43 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
         {/* ── Section title ── */}
         <p style={{
           fontSize: '.72rem', fontWeight: 700, letterSpacing: '.1em',
-          textTransform: 'uppercase', color: 'var(--muted2)',
-          marginBottom: '1rem',
+          textTransform: 'uppercase', color: 'var(--muted2)', marginBottom: '1rem',
         }}>
           {lang === 'ar' ? 'مراجعة الإجابات' : 'Answer Review'} · {total} {lang === 'ar' ? 'سؤال' : 'questions'}
         </p>
 
         {/* ── Question review cards ── */}
         {review.map((item, i) => {
-          const skipped  = item.selectedAnswer === null;
-          const correct2 = !skipped && item.isCorrect;
-          const wrong    = !skipped && !item.isCorrect;
+          const isSkipped  = item.selectedAnswer === null;
+          const isCorrect2 = !isSkipped && item.isCorrect;
+          const isWrong    = !isSkipped && !item.isCorrect;
 
-          const cardBorder = correct2
-            ? 'var(--sky-400)'
-            : wrong
-            ? 'var(--blush-400)'
-            : 'var(--border2)';
-
-          const cardBg = correct2
-            ? 'rgba(194,231,254,0.08)'
-            : wrong
-            ? 'rgba(255,179,198,0.08)'
-            : 'rgba(255,255,255,0.6)';
+          const cardBorder = isCorrect2 ? 'var(--sky-400)' : isWrong ? 'var(--blush-400)' : 'var(--border2)';
+          const cardBg     = isCorrect2 ? 'rgba(194,231,254,0.08)' : isWrong ? 'rgba(255,179,198,0.08)' : 'rgba(255,255,255,0.6)';
 
           return (
             <div key={item.questionId} style={{
-              background: cardBg,
-              border: `1.5px solid ${cardBorder}`,
-              borderRadius: 'var(--radius)',
-              padding: '1.25rem',
-              marginBottom: '.85rem',
-              backdropFilter: 'blur(10px)',
-              boxShadow: 'var(--shadow-sm)',
+              background: cardBg, border: `1.5px solid ${cardBorder}`,
+              borderRadius: 'var(--radius)', padding: '1.25rem', marginBottom: '.85rem',
+              backdropFilter: 'blur(10px)', boxShadow: 'var(--shadow-sm)',
             }}>
-
-              {/* Question header */}
+              {/* Header */}
               <div style={{ display: 'flex', justifyContent: 'space-between',
                 alignItems: 'center', marginBottom: '.75rem', flexWrap: 'wrap', gap: '.5rem' }}>
-                <span style={{ fontSize: '.72rem', fontWeight: 700,
-                  color: 'var(--muted)', letterSpacing: '.05em' }}>
+                <span style={{ fontSize: '.72rem', fontWeight: 700, color: 'var(--muted)', letterSpacing: '.05em' }}>
                   Q{i + 1}
                 </span>
-                <span className={
-                  skipped  ? 'badge badge-muted' :
-                  correct2 ? 'badge badge-green'  :
-                             'badge badge-danger'
-                }>
-                  {skipped ? (lang === 'ar' ? '— تخطى' : '— Skipped')
-                  : correct2 ? `✓ ${tr.correctLabel}`
-                  : `✗ ${tr.wrongLabel}`}
+                <span className={isSkipped ? 'badge badge-muted' : isCorrect2 ? 'badge badge-green' : 'badge badge-danger'}>
+                  {isSkipped
+                    ? (lang === 'ar' ? '— تخطى' : '— Skipped')
+                    : isCorrect2
+                    ? `✓ ${tr.correctLabel}`
+                    : `✗ ${tr.wrongLabel}`}
                 </span>
               </div>
 
               {/* Question text */}
-              <p style={{ fontWeight: 600, fontSize: '.9rem', lineHeight: 1.6,
-                color: 'var(--text)', marginBottom: '1rem' }}>
+              <p style={{ fontWeight: 600, fontSize: '.9rem', lineHeight: 1.6, color: 'var(--text)', marginBottom: '1rem' }}>
                 {item.questionText}
               </p>
 
@@ -188,31 +205,19 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
                   let color   = 'var(--muted)';
                   let label   = '';
 
-                  if (isRight) {
-                    bg = 'rgba(194,231,254,0.35)'; border2 = 'var(--sky-400)'; color = 'var(--sky-800)';
-                    label = `✓ ${tr.correctLabel}`;
-                  }
-                  if (isChosen && !isRight) {
-                    bg = 'rgba(255,179,198,0.25)'; border2 = 'var(--blush-400)'; color = 'var(--blush-600)';
-                    label = `✗ ${tr.yourAnswer}`;
-                  }
-                  if (isChosen && isRight) {
-                    bg = 'rgba(194,231,254,0.45)'; border2 = 'var(--sky-500)'; color = 'var(--sky-800)';
-                    label = `✓ ${tr.correctLabel}`;
-                  }
+                  if (isRight)              { bg = 'rgba(194,231,254,0.35)';  border2 = 'var(--sky-400)';   color = 'var(--sky-800)';   label = `✓ ${tr.correctLabel}`; }
+                  if (isChosen && !isRight) { bg = 'rgba(255,179,198,0.25)';  border2 = 'var(--blush-400)'; color = 'var(--blush-600)'; label = `✗ ${tr.yourAnswer}`;   }
+                  if (isChosen && isRight)  { bg = 'rgba(194,231,254,0.45)';  border2 = 'var(--sky-500)';   color = 'var(--sky-800)';   label = `✓ ${tr.correctLabel}`; }
 
                   return (
                     <div key={opt} style={{
                       display: 'flex', justifyContent: 'space-between', alignItems: 'center',
                       padding: '.5rem .9rem', borderRadius: 10,
-                      border: `1.5px solid ${border2}`,
-                      background: bg, color, fontSize: '.85rem',
-                      transition: 'all .15s',
+                      border: `1.5px solid ${border2}`, background: bg, color, fontSize: '.85rem',
                     }}>
                       <span style={{ fontWeight: isRight || isChosen ? 600 : 400 }}>{opt}</span>
                       {label && (
-                        <span style={{ fontSize: '.7rem', fontWeight: 700,
-                          flexShrink: 0, marginInlineStart: '.5rem' }}>
+                        <span style={{ fontSize: '.7rem', fontWeight: 700, flexShrink: 0, marginInlineStart: '.5rem' }}>
                           {label}
                         </span>
                       )}
@@ -225,10 +230,8 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
               {item.explanation && (
                 <div style={{
                   marginTop: '.9rem', padding: '.75rem 1rem',
-                  background: 'rgba(197,212,254,0.2)',
-                  border: '1px solid var(--violet-300)',
-                  borderRadius: 10, fontSize: '.82rem', lineHeight: 1.7,
-                  color: 'var(--text2)',
+                  background: 'rgba(197,212,254,0.2)', border: '1px solid var(--violet-300)',
+                  borderRadius: 10, fontSize: '.82rem', lineHeight: 1.7, color: 'var(--text2)',
                 }}>
                   <span style={{ color: 'var(--violet-600)', fontWeight: 700 }}>💡 {tr.explanation2}: </span>
                   {item.explanation}
@@ -241,12 +244,8 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
         {/* ── Bottom CTA ── */}
         <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center',
           padding: '1.5rem 0 .5rem', flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>
-            ← {tr.backDashboard}
-          </button>
-          <button className="btn btn-ghost" onClick={() => window.location.reload()}>
-            ↺ {tr.retake}
-          </button>
+          <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>← {tr.backDashboard}</button>
+          <button className="btn btn-ghost"   onClick={() => window.location.reload()}>↺ {tr.retake}</button>
         </div>
 
       </div>
