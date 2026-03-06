@@ -45,7 +45,7 @@ public class AuthController : ControllerBase
             await _db.SaveChangesAsync();
 
             _logger.LogInformation("Registered: {E}", email);
-            return Ok(new AuthResponse(_jwt.GenerateToken(user), user.Email, user.DisplayName, user.Role));
+            return Ok(new AuthResponse(user.Id, _jwt.GenerateToken(user), user.Email, user.DisplayName, user.Role));
         }
         catch (Exception ex)
         {
@@ -74,7 +74,7 @@ public class AuthController : ControllerBase
             user.LastLoginAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
 
-            return Ok(new AuthResponse(_jwt.GenerateToken(user), user.Email, user.DisplayName, user.Role));
+            return Ok(new AuthResponse(user.Id, _jwt.GenerateToken(user), user.Email, user.DisplayName, user.Role));
         }
         catch (Exception ex)
         {

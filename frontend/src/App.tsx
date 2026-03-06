@@ -38,7 +38,7 @@ function AppRoutes() {
             <Route path="/contact"           element={<ContactPage />} />
             <Route path="/quizzes"           element={<PrivateRoute><QuizzesPage /></PrivateRoute>} />
             <Route path="/quiz/edit/:id"     element={<PrivateRoute><QuizEditorPage /></PrivateRoute>} />
-            <Route path="/quiz/details/:id"  element={<PrivateRoute><QuizDetailsPage /></PrivateRoute>} />
+            <Route path="/quiz/details/:id"  element={<QuizDetailsPage />} />
             <Route path="/quiz/:id"          element={<PrivateRoute><QuizPage /></PrivateRoute>} />
             <Route path="*"                  element={<Navigate to="/" replace />} />
           </Routes>

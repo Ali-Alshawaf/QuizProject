@@ -1,5 +1,5 @@
 export interface AuthResponse {
-  token: string; email: string; displayName: string; role: string;
+  userId: number; token: string; email: string; displayName: string; role: string;
 }
 export interface LoginRequest    { email: string; password: string; }
 export interface RegisterRequest { email: string; password: string; displayName: string; }
@@ -14,7 +14,7 @@ export interface QuizSummary {
 export interface QuizDetail {
   id: number; title: string; description: string | null;
   timeLimitSeconds: number | null; isPublic: boolean; questions: Question[];
-  allowPrevious?: boolean;
+  allowPrevious?: boolean; ownerId: number;
 }
 
 export interface Question {

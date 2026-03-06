@@ -54,7 +54,7 @@ public class QuizController : ControllerBase
         if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
         return Ok(new QuizDetailDto(
-            quiz.Id, quiz.Title, quiz.Description, quiz.TimeLimitSeconds, quiz.IsPublic, quiz.AllowPrevious,
+            quiz.Id, quiz.Title, quiz.Description, quiz.TimeLimitSeconds, quiz.IsPublic, quiz.AllowPrevious, quiz.OwnerId,
             quiz.Questions.Select(q => new QuestionDto(
                 q.Id, q.QuestionText,
                 JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? [],

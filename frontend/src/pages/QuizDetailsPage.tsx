@@ -4,7 +4,9 @@ import axios from 'axios';
 import { quizApi } from '../services/api';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
+import { useAuth } from '../context/AuthContext';
 import ShareQuizModal from '../components/ShareQuizModal';
+import LoginModal from '../components/LoginModal';
 import type { QuizDetail } from '../types';
 
 const api = axios.create({ baseURL: '/api' });
@@ -19,11 +21,15 @@ export default function QuizDetailsPage() {
   const navigate = useNavigate();
   const { lang } = useLang();
   const tr = useT(lang);
+  const { isAuthenticated, userId } = useAuth();
 
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showShareModal, setShowShareModal] = useState(false);
+  const [showLoginModal, setShowLoginModal] = useState(false);
+  
+  const isOwner = quiz && userId ? quiz.ownerId === userId : false;
 
   useEffect(() => {
     if (!id) return;
@@ -290,15 +296,25 @@ export default function QuizDetailsPage() {
             <button className="btn btn-ghost" onClick={() => navigate('/quizzes')}>
               ← {lang === 'ar' ? 'رجوع' : 'Back'}
             </button>
-            <button className="btn btn-ghost" onClick={() => setShowShareModal(true)}>
-              🔗 {lang === 'ar' ? 'مشاركة' : 'Share'}
-            </button>
-            <button className="btn btn-ghost" onClick={() => navigate(`/quiz/edit/${quiz.id}`)}>
-              ✎ {tr.edit}
-            </button>
-            <button className="btn btn-primary" onClick={() => navigate(`/quiz/${quiz.id}`)}>
-              ▶ {tr.startQuiz}
-            </button>
+            {isOwner && (
+              <>
+                <button className="btn btn-ghost" onClick={() => setShowShareModal(true)}>
+                  🔗 {lang === 'ar' ? 'مشاركة' : 'Share'}
+                </button>
+                <button className="btn btn-ghost" onClick={() => navigate(`/quiz/edit/${quiz.id}`)}>
+                  ✎ {tr.edit}
+                </button>
+              </>
+            )}
+            {isAuthenticated ? (
+              <button className="btn btn-primary" onClick={() => navigate(`/quiz/${quiz.id}`)}>
+                ▶ {tr.startQuiz}
+              </button>
+            ) : (
+              <button className="btn btn-primary" onClick={() => setShowLoginModal(true)} title="Login to take quiz">
+                ▶ {tr.startQuiz}
+              </button>
+            )}
           </div>
         </div>
 
@@ -371,8 +387,8 @@ export default function QuizDetailsPage() {
                 : ` · ${lang === 'ar' ? 'بدون حد زمني' : 'No time limit'}`}
             </p>
           </div>
-          <button className="btn-white" onClick={() => navigate(`/quiz/${quiz.id}`)}>
-            ▶ {tr.startQuiz}
+          <button className="btn-white" onClick={() => isAuthenticated ? navigate(`/quiz/${quiz.id}`) : setShowLoginModal(true)}>
+            ▶ {isAuthenticated ? tr.startQuiz : (lang === 'ar' ? 'تسجيل الدخول' : 'Login')}
           </button>
         </div>
 
@@ -390,6 +406,11 @@ export default function QuizDetailsPage() {
             setQuiz({ ...quiz, isPublic: true });
           }).catch(() => alert('Failed to make public'));
         }}
+      />
+
+      <LoginModal
+        isOpen={showLoginModal}
+        onClose={() => setShowLoginModal(false)}
       />
     </>
   );

@@ -2,7 +2,7 @@ import { createContext, useContext, useState, useEffect, ReactNode } from 'react
 import { AuthResponse } from '../types';
 
 interface AuthContextType {
-  user: AuthResponse | null; token: string | null;
+  user: AuthResponse | null; token: string | null; userId: number | null;
   login: (d: AuthResponse) => void; logout: () => void; isAuthenticated: boolean;
 }
 
@@ -27,7 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, token, login, logout, isAuthenticated: !!token }}>
+    <AuthContext.Provider value={{ user, token, userId: user?.userId ?? null, login, logout, isAuthenticated: !!token }}>
       {children}
     </AuthContext.Provider>
   );

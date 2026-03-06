@@ -19,7 +19,7 @@ export default function ShareQuizModal({ isOpen, onClose, quizId, quizTitle, isP
   const [qrGenerated, setQrGenerated] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const quizUrl = `${window.location.origin}/quiz/${quizId}`;
+  const quizUrl = `${window.location.origin}/quiz/details/${quizId}`;
 
   useEffect(() => {
     if (isOpen && canvasRef.current) {

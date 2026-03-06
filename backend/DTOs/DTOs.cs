@@ -3,7 +3,7 @@ namespace QuizPlatform.API.DTOs;
 // ── Auth ──────────────────────────────────────────────────────────────────────
 public record RegisterRequest(string Email, string Password, string DisplayName);
 public record LoginRequest(string Email, string Password);
-public record AuthResponse(string Token, string Email, string DisplayName, string Role);
+public record AuthResponse(int UserId, string Token, string Email, string DisplayName, string Role);
 
 // ── Quiz ──────────────────────────────────────────────────────────────────────
 
@@ -73,7 +73,7 @@ public record QuizSummaryDto(int Id, string Title, string? Description,
     int QuestionCount, int? TimeLimitSeconds, bool IsPublic, DateTime CreatedAt);
 
 public record QuizDetailDto(int Id, string Title, string? Description,
-    int? TimeLimitSeconds, bool IsPublic, bool AllowPrevious, List<QuestionDto> Questions);
+    int? TimeLimitSeconds, bool IsPublic, bool AllowPrevious, int OwnerId, List<QuestionDto> Questions);
 
 public record QuestionDto(int Id, string QuestionText, List<string> Options,
     string CorrectAnswer, string Explanation, int OrderIndex, string? ImageUrl);
