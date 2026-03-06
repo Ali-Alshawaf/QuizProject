@@ -540,8 +540,8 @@ export default function ChatPage() {
             color: 'var(--muted2)', fontSize: '.78rem', marginTop: '1rem',
             animation: 'fadeUp .6s .1s ease both', opacity: 0, animationFillMode: 'forwards',
           }}>
-            {ar ? 'Ctrl+Enter للإنشاء السريع · يدعم PDF و DOCX و TXT والصور'
-               : 'Ctrl+Enter to generate · Supports PDF, DOCX, TXT, images'}
+            {ar ? ' يدعم : ·  PDF و DOCX و TXT والصور'
+               : '  Supports PDF, DOCX, TXT, images.'}
           </p>
         )}
 
