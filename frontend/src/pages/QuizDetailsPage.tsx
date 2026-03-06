@@ -8,6 +8,8 @@ import { useAuth } from '../context/AuthContext';
 import ShareQuizModal from '../components/ShareQuizModal';
 import LoginModal from '../components/LoginModal';
 import type { QuizDetail } from '../types';
+import jsPDF from 'jspdf';
+import html2canvas from 'html2canvas';
 
 const api = axios.create({ baseURL: '/api' });
 api.interceptors.request.use(cfg => {
@@ -22,6 +24,50 @@ export default function QuizDetailsPage() {
   const { lang } = useLang();
   const tr = useT(lang);
   const { isAuthenticated, userId } = useAuth();
+
+  const downloadPdf = () => {
+    if (!quiz) return;
+    const isArabic = lang === 'ar';
+    const contentDiv = document.createElement('div');
+    contentDiv.style.width = '800px';
+    contentDiv.style.padding = '20px';
+    contentDiv.style.fontFamily = isArabic ? 'Arial, sans-serif' : 'Arial, sans-serif';
+    contentDiv.style.direction = isArabic ? 'rtl' : 'ltr';
+    contentDiv.style.fontSize = '14px';
+    contentDiv.innerHTML = `
+      <h1 style="font-size: 24px; margin-bottom: 20px;">${quiz.title}</h1>
+      ${quiz.questions.map((q, i) => `
+        <div style="margin-bottom: 15px;">
+          <p style="font-weight: bold; margin-bottom: 5px;">${i + 1}. ${q.questionText}</p>
+          ${q.options.map(opt => `<p style="margin-left: 20px;">- ${opt}</p>`).join('')}
+          <p style="margin-left: 20px; font-weight: bold;">Answer: ${q.correctAnswer}</p>
+        </div>
+      `).join('')}
+    `;
+    document.body.appendChild(contentDiv);
+    html2canvas(contentDiv, { scale: 2 }).then(canvas => {
+      const imgData = canvas.toDataURL('image/png');
+      const doc = new jsPDF();
+      const imgWidth = 210; // A4 width in mm
+      const pageHeight = 295;
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      let heightLeft = imgHeight;
+      let position = 0;
+      doc.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+      heightLeft -= pageHeight;
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight;
+        doc.addPage();
+        doc.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+        heightLeft -= pageHeight;
+      }
+      doc.save(`${quiz.title}.pdf`);
+      document.body.removeChild(contentDiv);
+    }).catch(error => {
+      console.error('PDF generation failed:', error);
+      alert('Failed to generate PDF. Please try again.');
+    });
+  };
 
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -295,6 +341,9 @@ export default function QuizDetailsPage() {
           <div className="details-topbar-actions">
             <button className="btn btn-ghost" onClick={() => navigate('/quizzes')}>
               ← {lang === 'ar' ? 'رجوع' : 'Back'}
+            </button>
+            <button className="btn btn-soft" onClick={downloadPdf} title={lang === 'ar' ? 'تحميل PDF' : 'Download PDF'}>
+              📄 {lang === 'ar' ? 'تحميل' : 'Download'}
             </button>
             {isOwner && (
               <>
