@@ -137,7 +137,18 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
   );
 
   /* ══ REVIEW ═════════════════════════════════════════════════════ */
-  if (phase === 'review' && result) return <ReviewPage result={result} quizTitle={title} />;
+  const handleRetake = () => {
+    // reset quiz state to allow starting again
+    setAnswers({});
+    setCurrentIdx(0);
+    setResult(null);
+    setError('');
+    setPhase('intro');
+  };
+
+  if (phase === 'review' && result) return (
+    <ReviewPage result={result} quizTitle={title} onRetake={handleRetake} />
+  );
 
   /* ══ QUIZ ════════════════════════════════════════════════════════ */
   return (

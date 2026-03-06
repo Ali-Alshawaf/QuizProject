@@ -3,7 +3,8 @@ import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import type { AttemptResult } from '../types';
 
-export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizTitle: string }) {
+export function ReviewPage({ result, quizTitle, onRetake }:
+  { result: AttemptResult; quizTitle: string; onRetake: () => void }) {
   const navigate = useNavigate();
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
@@ -145,7 +146,7 @@ export function ReviewPage({ result, quizTitle }: { result: AttemptResult; quizT
             <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>
               ← {tr.backDashboard}
             </button>
-            <button className="btn btn-ghost" onClick={() => window.location.reload()}>
+            <button className="btn btn-ghost" onClick={onRetake}>
               ↺ {tr.retake}
             </button>
           </div>
