@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useCountdown } from '../hooks/useCountdown';
 import { TimerBar } from './TimerBar';
 import { ReviewPage } from './ReviewPage';
@@ -23,6 +24,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
   const ar = lang === 'ar';
+  const navigate = useNavigate();
 
   const [currentIdx, setCurrentIdx] = useState(0);
   const [answers, setAnswers]       = useState<Answers>({});
@@ -114,7 +116,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
   const progress = (answeredCount / questions.length) * 100;
 
   /* ══ INTRO ══════════════════════════════════════════════════════ */
-  if (phase === 'intro') return <QuizIntro quiz={quiz} onStart={handleStart} />;
+  // Intro is now shown as a modal overlay instead of replacing the entire content
 
   /* ══ SUBMITTING ═════════════════════════════════════════════════ */
   if (phase === 'submitting') return (
@@ -167,7 +169,7 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
         dir={isRtl ? 'rtl' : 'ltr'}
         style={{
           minHeight: '100vh',
-          background: 'linear-gradient(160deg, #eef0fb 0%, #f5f0ff 50%, #fff0f8 100%)',
+          background: 'white',
           display: 'flex', flexDirection: 'column',
         }}
       >
@@ -468,6 +470,15 @@ export function QuizRunner({ quiz }: { quiz: QuizDetail }) {
           </div>
         </div>
       </div>
+
+      {/* Quiz Intro Modal */}
+      {phase === 'intro' && (
+        <div className="modal-overlay" onClick={() => navigate(`/quiz/details/${id}`)}>
+          <div onClick={e => e.stopPropagation()}>
+            <QuizIntro quiz={quiz} onStart={handleStart} />
+          </div>
+        </div>
+      )}
     </>
   );
 }

@@ -28,14 +28,14 @@ export function QuizIntro({ quiz, onStart }: QuizIntroProps) {
           50%       { transform: scale(1.05); }
         }
       `}</style>
-      <div className="page-center" dir={isRtl ? 'rtl' : 'ltr'}
-        style={{ background: 'linear-gradient(145deg, #eef0fb 0%, #f5f0ff 50%, #fff0f8 100%)', minHeight: '100vh' }}>
-        <div style={{
-          maxWidth: 480, width: '100%', textAlign: 'center', padding: '2.5rem 2rem',
-          background: 'rgba(255,255,255,.85)', backdropFilter: 'blur(16px)',
+      <div dir={isRtl ? 'rtl' : 'ltr'}
+        style={{
+          width: 600, height: 600, textAlign: 'center', padding: '2.5rem 2rem',
+          background: 'rgba(255,255,255,.95)', backdropFilter: 'blur(16px)',
           borderRadius: 24, border: '1px solid rgba(79,93,192,.12)',
           boxShadow: '0 8px 48px rgba(79,93,192,.14)',
           animation: 'fadeUp .4s ease both',
+          overflow: 'auto',
         }}>
           {/* Icon */}
           <div style={{
@@ -104,7 +104,6 @@ export function QuizIntro({ quiz, onStart }: QuizIntroProps) {
           </button>
         </div>
         <ShareQuizModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} quizId={id} quizTitle={title} isPublic={isPublic} />
-      </div>
-    </>
-  );
-}
+      </>
+    );
+  }
