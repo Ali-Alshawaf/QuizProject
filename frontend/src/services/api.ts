@@ -83,4 +83,5 @@ export const quizApi = {
 export const attemptApi = {
   submit:  (d: SubmitAttemptRequest) => api.post<AttemptResult>('/attempts', d).then(r => r.data),
   getMine: () => api.get<{ id: number; quizId: number; quizTitle: string; score: number; completedAt: string }[]>('/attempts/my').then(r => r.data),
+  getForQuiz: (quizId: number) => api.get<{ id: number; score: number; timeTakenSeconds: number; completedAt: string; userName: string }[]>(`/attempts/quiz/${quizId}`).then(r => r.data),
 };

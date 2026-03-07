@@ -89,4 +89,36 @@ public class AttemptsController : ControllerBase
             }).ToListAsync();
         return Ok(attempts);
     }
+
+    [HttpGet("quiz/{quizId:int}")]
+    public async Task<IActionResult> GetForQuiz(int quizId)
+    {
+        var userId = GetUserId();
+        if (userId == null) return BadRequest(new { message = "Please login." });
+
+        var quiz = await _db.Quizzes.FirstOrDefaultAsync(q => q.Id == quizId);
+        if (quiz == null) return NotFound(new { message = "Quiz not found." });
+
+        var isOwner = quiz.OwnerId == userId;
+        var hasAttempts = await _db.QuizAttempts.AnyAsync(a => a.QuizId == quizId && a.UserId == userId.Value);
+
+        if (!isOwner && !hasAttempts) return Forbid();
+
+        var attemptsQuery = _db.QuizAttempts
+            .Where(a => a.QuizId == quizId);
+
+        if (!isOwner)
+        {
+            attemptsQuery = attemptsQuery.Where(a => a.UserId == userId.Value);
+        }
+
+        var attempts = await attemptsQuery
+            .Include(a => a.User)
+            .OrderByDescending(a => a.CompletedAt)
+            .Select(a => new {
+                a.Id, a.Score, a.TimeTakenSeconds, a.CompletedAt,
+                UserName = (a.UserId == userId) ? "You" : a.User.DisplayName
+            }).ToListAsync();
+        return Ok(attempts);
+    }
 }

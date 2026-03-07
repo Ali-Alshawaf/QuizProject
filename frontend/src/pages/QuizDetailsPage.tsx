@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { quizApi } from '../services/api';
+import { quizApi, attemptApi } from '../services/api';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import { useAuth } from '../context/AuthContext';
 import ShareQuizModal from '../components/ShareQuizModal';
+import ResultsModal from '../components/ResultsModal';
 import type { QuizDetail } from '../types';
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas';
@@ -72,7 +73,7 @@ export default function QuizDetailsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [showShareModal, setShowShareModal] = useState(false);
-  // login modal handled globally via events
+  const [showResultsModal, setShowResultsModal] = useState(false);
   
   const isOwner = quiz && userId ? quiz.ownerId === userId : false;
 
@@ -354,6 +355,11 @@ export default function QuizDetailsPage() {
                 </button>
               </>
             )}
+            {(isOwner || (isAuthenticated && quiz.isPublic)) && (
+              <button className="btn btn-ghost" onClick={() => setShowResultsModal(true)}>
+                📊 {lang === 'ar' ? 'النتائج' : 'Results'}
+              </button>
+            )}
             {isAuthenticated ? (
               <button className="btn btn-primary" onClick={() => navigate(`/quiz/${quiz.id}`)}>
                 ▶ {tr.startQuiz}
@@ -454,6 +460,12 @@ export default function QuizDetailsPage() {
             setQuiz({ ...quiz, isPublic: true });
           }).catch(() => alert('Failed to make public'));
         }}
+      />
+
+      <ResultsModal
+        isOpen={showResultsModal}
+        onClose={() => setShowResultsModal(false)}
+        quizId={quiz.id}
       />
 
     </>
