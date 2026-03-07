@@ -90,6 +90,23 @@ public class AttemptsController : ControllerBase
         return Ok(attempts);
     }
 
+    [HttpGet("can-start/{quizId:int}")]
+    public async Task<IActionResult> CanStartQuiz(int quizId)
+    {
+        var userId = GetUserId();
+        if (userId == null) return Ok(new { canStart = false, reason = "Not logged in" });
+
+        var quiz = await _db.Quizzes.FirstOrDefaultAsync(q => q.Id == quizId && (q.OwnerId == userId || q.IsPublic));
+        if (quiz == null) return NotFound(new { message = "Quiz not found." });
+
+        if (quiz.MaxAttempts == null) return Ok(new { canStart = true }); // unlimited
+
+        var attemptCount = await _db.QuizAttempts.CountAsync(a => a.QuizId == quizId && a.UserId == userId.Value);
+        var canStart = attemptCount < quiz.MaxAttempts.Value;
+
+        return Ok(new { canStart, currentAttempts = attemptCount, maxAttempts = quiz.MaxAttempts.Value });
+    }
+
     [HttpGet("quiz/{quizId:int}")]
     public async Task<IActionResult> GetForQuiz(int quizId)
     {

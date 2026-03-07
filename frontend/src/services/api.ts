@@ -18,7 +18,7 @@ export const quizApi = {
   getAll:  ()           => api.get<QuizSummary[]>('/quizzes').then(r => r.data),
   getById: (id: number) => api.get<QuizDetail>(`/quizzes/${id}`).then(r => r.data),
 
-  createEmpty: (body: { title: string; description?: string }) =>
+  createEmpty: (body: { title: string; description?: string; maxAttempts?: number }) =>
     api.post<{ id: number }>(
       '/quizzes/create-empty', body
     ).then(r => r.data),
@@ -84,4 +84,5 @@ export const attemptApi = {
   submit:  (d: SubmitAttemptRequest) => api.post<AttemptResult>('/attempts', d).then(r => r.data),
   getMine: () => api.get<{ id: number; quizId: number; quizTitle: string; score: number; completedAt: string }[]>('/attempts/my').then(r => r.data),
   getForQuiz: (quizId: number) => api.get<{ id: number; score: number; timeTakenSeconds: number; completedAt: string; userName: string }[]>(`/attempts/quiz/${quizId}`).then(r => r.data),
+  canStart: (quizId: number) => api.get<{ canStart: boolean; currentAttempts?: number; maxAttempts?: number; reason?: string }>(`/attempts/can-start/${quizId}`).then(r => r.data),
 };

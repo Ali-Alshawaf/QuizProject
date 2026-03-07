@@ -65,6 +65,7 @@ export default function ChatPage() {
   // Manual mode state
   const [quizName, setQuizName]         = useState('');
   const [quizDesc, setQuizDesc]         = useState('');
+  const [maxAttempts, setMaxAttempts]   = useState('');
 
   const [loading, setLoading]           = useState(false);
   const [error, setError]               = useState('');

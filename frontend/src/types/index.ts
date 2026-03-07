@@ -14,7 +14,7 @@ export interface QuizSummary {
 export interface QuizDetail {
   id: number; title: string; description: string | null;
   timeLimitSeconds: number | null; isPublic: boolean; questions: Question[];
-  allowPrevious?: boolean; ownerId: number;
+  allowPrevious?: boolean; ownerId: number; maxAttempts?: number | null;
 }
 
 export interface Question {

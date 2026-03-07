@@ -1,5 +1,6 @@
-import { useState } from 'react';
-import ShareQuizModal from './ShareQuizModal';
+import { useState, useEffect } from 'react';
+// import ShareQuizModal from './ShareQuizModal';
+import { attemptApi } from '../services/api';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import type { QuizDetail } from '../types';
@@ -10,11 +11,61 @@ interface QuizIntroProps {
 }
 
 export function QuizIntro({ quiz, onStart }: QuizIntroProps) {
-  const { questions, timeLimitSeconds, title, id, isPublic } = quiz;
+  const { questions, timeLimitSeconds, title, id, isPublic, maxAttempts } = quiz;
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
   const ar = lang === 'ar';
   const [showShareModal, setShowShareModal] = useState(false);
+  const [canStart, setCanStart] = useState<boolean | null>(null);
+  const [startInfo, setStartInfo] = useState<{ currentAttempts?: number; maxAttempts?: number } | null>(null);
+
+  useEffect(() => {
+    attemptApi.canStart(id).then(res => {
+      setCanStart(res.canStart);
+      if (!res.canStart && res.currentAttempts !== undefined) {
+        setStartInfo({ currentAttempts: res.currentAttempts, maxAttempts: res.maxAttempts });
+      }
+    }).catch(() => setCanStart(false));
+  }, [id]);
+
+  const renderStartButton = () => {
+    if (canStart === null) {
+      return (
+        <button className="btn btn-primary" disabled style={{ width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700, borderRadius: 12 }}>
+          {ar ? 'جاري التحقق...' : 'Checking...'}
+        </button>
+      );
+    }
+
+    if (!canStart) {
+      return (
+        <div style={{ width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700, borderRadius: 12, background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', textAlign: 'center' }}>
+          {startInfo ? (
+            ar ? `لقد وصلت إلى الحد الأقصى (${startInfo.currentAttempts}/${startInfo.maxAttempts})` : `Max attempts reached (${startInfo.currentAttempts}/${startInfo.maxAttempts})`
+          ) : (
+            ar ? 'لا يمكنك البدء بهذا الاختبار' : 'Cannot start this quiz'
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <button
+        className="btn btn-primary"
+        style={{
+          width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700,
+          borderRadius: 12, background: 'linear-gradient(135deg, #4f5dc0, #7c3aed)',
+          border: 'none', boxShadow: '0 4px 16px rgba(79,93,192,.35)',
+          transition: 'transform .15s, box-shadow .15s',
+        }}
+        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)'; }}
+        onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)'; }}
+        onClick={onStart}
+      >
+        {tr.startQuiz} {isRtl ? '←' : '→'}
+      </button>
+    );
+  };
 
   return (
     <>
@@ -82,28 +133,15 @@ export function QuizIntro({ quiz, onStart }: QuizIntroProps) {
             ))}
           </div>
 
-          <button
-            className="btn btn-primary"
-            style={{
-              width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700,
-              borderRadius: 12, background: 'linear-gradient(135deg, #4f5dc0, #7c3aed)',
-              border: 'none', boxShadow: '0 4px 16px rgba(79,93,192,.35)',
-              transition: 'transform .15s, box-shadow .15s',
-            }}
-            onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)'; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)'; }}
-            onClick={onStart}
-          >
-            {tr.startQuiz} {isRtl ? '←' : '→'}
-          </button>
+          {renderStartButton()}
 
-          <button className="btn btn-soft"
+          {/* <button className="btn btn-soft"
             style={{ width: '100%', padding: '.9rem', fontSize: '.9rem', marginTop: '.75rem', borderRadius: 12 }}
             onClick={() => setShowShareModal(true)}>
             🔗 {ar ? 'مشاركة الاختبار' : 'Share Quiz'}
-          </button>
+          </button> */}
         </div>
-        <ShareQuizModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} quizId={id} quizTitle={title} isPublic={isPublic} />
+        {/* <ShareQuizModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} quizId={id} quizTitle={title} isPublic={isPublic} /> */}
       </>
     );
   }

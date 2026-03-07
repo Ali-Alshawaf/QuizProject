@@ -23,6 +23,7 @@ public class Quiz
     public string? SourceFileName { get; set; }
     public int? TimeLimitSeconds { get; set; }
     public bool AllowPrevious { get; set; } = true;
+    public int? MaxAttempts { get; set; } // null = unlimited
     public bool IsPublic { get; set; } = false;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public bool IsDeleted { get; set; } = false;

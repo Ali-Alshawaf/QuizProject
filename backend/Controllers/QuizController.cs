@@ -54,7 +54,7 @@ public class QuizController : ControllerBase
         if (quiz is null) return NotFound(new { message = "Quiz not found." });
 
         return Ok(new QuizDetailDto(
-            quiz.Id, quiz.Title, quiz.Description, quiz.TimeLimitSeconds, quiz.IsPublic, quiz.AllowPrevious, quiz.OwnerId,
+            quiz.Id, quiz.Title, quiz.Description, quiz.TimeLimitSeconds, quiz.IsPublic, quiz.AllowPrevious, quiz.MaxAttempts, quiz.OwnerId,
             quiz.Questions.Select(q => new QuestionDto(
                 q.Id, q.QuestionText,
                 JsonSerializer.Deserialize<List<string>>(q.OptionsJson) ?? [],
@@ -74,6 +74,7 @@ public class QuizController : ControllerBase
             quiz.Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description?.Trim();
             quiz.TimeLimitSeconds = req.TimeLimitSeconds;
             if (req.AllowPrevious.HasValue) quiz.AllowPrevious = req.AllowPrevious.Value;
+            quiz.MaxAttempts = req.MaxAttempts;
             if (req.IsPublic.HasValue) quiz.IsPublic = req.IsPublic.Value;
 
             var hasAttempts = await _db.QuizAttempts.AnyAsync(a => a.QuizId == quiz.Id);
@@ -150,6 +151,7 @@ public class QuizController : ControllerBase
             OwnerId = UserId, Title = req.Title.Trim(),
             Description = req.Description?.Trim(),
             TimeLimitSeconds = req.TimeLimitSeconds,
+            MaxAttempts = req.MaxAttempts,
             IsPublic = req.IsPublic, SourceFileName = req.File.FileName
         };
         _db.Quizzes.Add(quiz);
@@ -183,6 +185,7 @@ public class QuizController : ControllerBase
             OwnerId = UserId, Title = title,
             Description = req.Description?.Trim(),
             TimeLimitSeconds = req.TimeLimitSeconds,
+            MaxAttempts = req.MaxAttempts,
             IsPublic = req.IsPublic
         };
         _db.Quizzes.Add(quiz);
@@ -215,6 +218,7 @@ public class QuizController : ControllerBase
             Title = req.Title.Trim(),
             Description = string.IsNullOrWhiteSpace(req.Description) ? null : req.Description.Trim(),
             TimeLimitSeconds = null,
+            MaxAttempts = req.MaxAttempts,
             IsPublic = false
         };
 

@@ -25,6 +25,7 @@ export default function QuizEditorPage() {
   const [title, setTitle]         = useState('');
   const [desc, setDesc]           = useState('');
   const [duration, setDuration]   = useState('');
+  const [maxAttempts, setMaxAttempts] = useState('');
   const [questions, setQuestions] = useState<Question[]>([]);
   const [allowPrev, setAllowPrev] = useState(true);
   const [editIdx, setEditIdx]     = useState<number | null>(null);
@@ -42,6 +43,7 @@ export default function QuizEditorPage() {
         setTitle(q.title);
         setDesc(q.description ?? '');
         setDuration(q.timeLimitSeconds ? String(Math.floor(q.timeLimitSeconds / 60)) : '');
+        setMaxAttempts(q.maxAttempts ? String(q.maxAttempts) : '');
         setAllowPrev(q.allowPrevious ?? true);
         setQuestions(q.questions);
       })
@@ -74,6 +76,7 @@ export default function QuizEditorPage() {
         title: title.trim(),
         description: desc.trim() || null,
         timeLimitSeconds: duration ? parseInt(duration) * 60 : null,
+        maxAttempts: maxAttempts ? parseInt(maxAttempts) : null,
         allowPrevious: allowPrev,
         questions: questions.map((q, i) => ({
           id: q.id,
@@ -441,6 +444,12 @@ export default function QuizEditorPage() {
                 onChange={e => setDuration(e.target.value)} />
             </div>
             <div className="field">
+              <label className="label">{lang === 'ar' ? 'الحد الأقصى للمحاولات' : 'Max Attempts'}</label>
+              <input className="input" type="number" min="1"
+                placeholder={lang === 'ar' ? 'غير محدود' : 'Unlimited'} value={maxAttempts}
+                onChange={e => setMaxAttempts(e.target.value)} />
+            </div>
+            <div className="field">
               <label className="label" style={{ marginBottom: '.5rem' }}>
                 {lang === 'ar' ? 'السماح بالرجوع' : 'Allow Previous'}
               </label>
@@ -482,6 +491,12 @@ export default function QuizEditorPage() {
             <div className="stat-chip duration">
               <span className="dot" />
               ⏱ {duration} {lang === 'ar' ? 'دقيقة' : 'min'}
+            </div>
+          )}
+          {maxAttempts && (
+            <div className="stat-chip" style={{ borderColor: 'var(--orange-300)', background: 'rgba(251,146,60,.1)' }}>
+              <span className="dot" style={{ background: 'var(--orange-500)' }} />
+              🔄 {maxAttempts} {lang === 'ar' ? 'محاولة كحد أقصى' : 'max attempts'}
             </div>
           )}
           <div className="stat-chip prev">

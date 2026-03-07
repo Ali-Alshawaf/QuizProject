@@ -14,6 +14,7 @@ public class GenerateQuizRequest
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public int? TimeLimitSeconds { get; set; }
+    public int? MaxAttempts { get; set; }
     public bool IsPublic { get; set; } = false;
 }
 
@@ -26,6 +27,7 @@ public class GenerateFromTextRequest
     public int QuestionCount { get; set; } = 10;
     public string Difficulty { get; set; } = "medium"; // easy | medium | hard
     public int? TimeLimitSeconds { get; set; }
+    public int? MaxAttempts { get; set; }
     public bool IsPublic { get; set; } = false;
 }
 
@@ -34,6 +36,7 @@ public class CreateEmptyQuizRequest
 {
     public string Title { get; set; } = "";
     public string? Description { get; set; }
+    public int? MaxAttempts { get; set; }
 }
 
 // Extract single question from content
@@ -73,7 +76,7 @@ public record QuizSummaryDto(int Id, string Title, string? Description,
     int QuestionCount, int? TimeLimitSeconds, bool IsPublic, DateTime CreatedAt);
 
 public record QuizDetailDto(int Id, string Title, string? Description,
-    int? TimeLimitSeconds, bool IsPublic, bool AllowPrevious, int OwnerId, List<QuestionDto> Questions);
+    int? TimeLimitSeconds, bool IsPublic, bool AllowPrevious, int? MaxAttempts, int OwnerId, List<QuestionDto> Questions);
 
 public record QuestionDto(int Id, string QuestionText, List<string> Options,
     string CorrectAnswer, string Explanation, int OrderIndex, string? ImageUrl);
@@ -119,6 +122,7 @@ public class EditQuizRequest
     public string? Description { get; set; }
     public int? TimeLimitSeconds { get; set; }
     public bool? AllowPrevious { get; set; }
+    public int? MaxAttempts { get; set; }
     public bool? IsPublic { get; set; }
     public List<EditQuestionDto> Questions { get; set; } = new();
 }
