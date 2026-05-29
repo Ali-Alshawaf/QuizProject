@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { attemptApi } from '../services/api';
 import { useLang } from '../context/LangContext';
-import { useT } from '../i18n/translations';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faXmark, faTrophy, faClock, faCalendarDay, faUser } from '@fortawesome/free-solid-svg-icons';
 
 interface ResultsModalProps {
   isOpen: boolean;
@@ -17,103 +18,168 @@ interface Attempt {
   userName: string;
 }
 
+function fmt(sec: number) {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+function scoreColor(score: number) {
+  if (score >= 80) return { bg: 'var(--emerald-50, #f0fdf4)', border: 'var(--emerald-200, #bbf7d0)', text: 'var(--emerald-700, #15803d)' };
+  if (score >= 50) return { bg: 'var(--amber-50)',            border: 'var(--amber-200)',            text: 'var(--amber-700)'            };
+  return           { bg: 'var(--rose-50)',                    border: 'var(--rose-200)',              text: 'var(--rose-700)'             };
+}
+
 export default function ResultsModal({ isOpen, onClose, quizId }: ResultsModalProps) {
-  const { lang } = useLang();
-  const tr = useT(lang);
+  const { lang, isRtl } = useLang();
+  const ar = lang === 'ar';
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (isOpen) {
-      setLoading(true);
-      setError('');
-      attemptApi.getForQuiz(quizId)
-        .then(setAttempts)
-        .catch(() => setError('Failed to load results'))
-        .finally(() => setLoading(false));
-    }
+    if (!isOpen) return;
+    setLoading(true);
+    setError('');
+    attemptApi.getForQuiz(quizId)
+      .then(setAttempts)
+      .catch(() => setError(ar ? 'فشل تحميل النتائج' : 'Failed to load results'))
+      .finally(() => setLoading(false));
   }, [isOpen, quizId]);
 
   if (!isOpen) return null;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <h3>{lang === 'ar' ? 'نتائج الاختبار' : 'Quiz Results'}</h3>
-          <button className="modal-close" onClick={onClose}>×</button>
+    <div className="modal-overlay" onClick={onClose} style={{ animation: 'overlayFadeIn .18s ease both' }}>
+      <div
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className="modal-panel"
+        onClick={e => e.stopPropagation()}
+        style={{
+          width: '100%', maxWidth: 500,
+          margin: 'auto', flexShrink: 0,
+          animation: 'fadeUp .3s cubic-bezier(.22,.68,0,1.2) both',
+        }}
+      >
+        {/* Header */}
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          padding: '1.25rem 1.5rem 1rem',
+          borderBottom: '1px solid var(--border)',
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem' }}>
+            <div style={{
+              width: 36, height: 36, borderRadius: 10, flexShrink: 0,
+              background: 'linear-gradient(135deg, var(--amber-500), var(--amber-600))',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              color: 'white', fontSize: '.9rem',
+            }}>
+              <FontAwesomeIcon icon={faTrophy} />
+            </div>
+            <div>
+              <p style={{ fontWeight: 700, fontSize: '.95rem', color: 'var(--text)', margin: 0 }}>
+                {ar ? 'نتائج الاختبار' : 'Quiz Results'}
+              </p>
+              {attempts.length > 0 && (
+                <p style={{ fontSize: '.75rem', color: 'var(--muted)', margin: 0 }}>
+                  {attempts.length} {ar ? 'محاولة' : attempts.length === 1 ? 'attempt' : 'attempts'}
+                </p>
+              )}
+            </div>
+          </div>
+          <button className="modal-close-btn" onClick={onClose}>
+            <FontAwesomeIcon icon={faXmark} />
+          </button>
         </div>
-        <div className="modal-body">
-          {loading && <div className="spinner" />}
-          {error && <div className="alert alert-error">{error}</div>}
-          {!loading && !error && attempts.length === 0 && (
-            <p>{lang === 'ar' ? 'لا توجد محاولات بعد' : 'No attempts yet'}</p>
-          )}
-          {!loading && !error && attempts.length > 0 && (
-            <div className="results-list">
-              {attempts.map((attempt, i) => (
-                <div key={attempt.id} className="result-item">
-                  <div className="result-header">
-                    <span className="attempt-number">{attempt.userName} #{i + 1}</span>
-                    <span className="score">{attempt.score}%</span>
-                  </div>
-                  <div className="result-details">
-                    <span>{lang === 'ar' ? 'الوقت المستغرق' : 'Time taken'}: {Math.floor(attempt.timeTakenSeconds / 60)}:{(attempt.timeTakenSeconds % 60).toString().padStart(2, '0')}</span>
-                    <span>{new Date(attempt.completedAt).toLocaleString()}</span>
-                  </div>
-                </div>
-              ))}
+
+        {/* Body */}
+        <div style={{ padding: '1.25rem 1.5rem 1.5rem', display: 'flex', flexDirection: 'column', gap: '.75rem' }}>
+
+          {loading && (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '2rem 0' }}>
+              <span className="spinner-sm" style={{ width: 28, height: 28, borderWidth: 3 }} />
             </div>
           )}
+
+          {error && (
+            <div className="alert alert-error" style={{ borderRadius: 12, padding: '.85rem 1rem' }}>
+              {error}
+            </div>
+          )}
+
+          {!loading && !error && attempts.length === 0 && (
+            <div style={{
+              textAlign: 'center', padding: '2.5rem 1rem',
+              color: 'var(--muted)', fontSize: '.9rem',
+            }}>
+              {ar ? 'لا توجد محاولات بعد' : 'No attempts yet'}
+            </div>
+          )}
+
+          {!loading && !error && attempts.map((a, i) => {
+            const sc = scoreColor(a.score);
+            return (
+              <div
+                key={a.id}
+                style={{
+                  background: 'var(--surface2)',
+                  border: '1.5px solid var(--border)',
+                  borderRadius: 14, padding: '.9rem 1rem',
+                  display: 'flex', alignItems: 'center', gap: '.85rem',
+                }}
+              >
+                {/* Rank badge */}
+                <div style={{
+                  width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+                  background: i === 0
+                    ? 'linear-gradient(135deg, var(--amber-500), var(--amber-600))'
+                    : i === 1
+                      ? 'linear-gradient(135deg, var(--slate-400), var(--slate-500))'
+                      : 'var(--border)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  color: i < 2 ? 'white' : 'var(--muted)',
+                  fontSize: '.72rem', fontWeight: 700,
+                }}>
+                  {i + 1}
+                </div>
+
+                {/* Info */}
+                <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '.2rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
+                    <FontAwesomeIcon icon={faUser} style={{ fontSize: '.7rem', color: 'var(--muted)' }} />
+                    <span style={{ fontSize: '.82rem', fontWeight: 600, color: 'var(--text)' }}>
+                      {a.userName}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '.75rem', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '.3rem', fontSize: '.74rem', color: 'var(--muted)' }}>
+                      <FontAwesomeIcon icon={faClock} />
+                      {fmt(a.timeTakenSeconds)}
+                    </span>
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '.3rem', fontSize: '.74rem', color: 'var(--muted)' }}>
+                      <FontAwesomeIcon icon={faCalendarDay} />
+                      {new Date(a.completedAt).toLocaleDateString(ar ? 'ar-SA' : 'en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Score pill */}
+                <div style={{
+                  flexShrink: 0,
+                  background: sc.bg,
+                  border: `1.5px solid ${sc.border}`,
+                  color: sc.text,
+                  borderRadius: 10, padding: '.3rem .75rem',
+                  fontWeight: 700, fontSize: '.9rem',
+                  minWidth: 52, textAlign: 'center',
+                }}>
+                  {a.score}%
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
-      <style>{`
-        .modal-overlay {
-          position: fixed;
-          top: 0; left: 0; right: 0; bottom: 0;
-          background: rgba(0,0,0,0.5);
-          display: flex; align-items: center; justify-content: center;
-          z-index: 1000;
-        }
-        .modal-content {
-          background: white;
-          border-radius: 12px;
-          max-width: 500px;
-          width: 90%;
-          max-height: 80vh;
-          overflow-y: auto;
-          box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-        .modal-header {
-          display: flex; justify-content: space-between; align-items: center;
-          padding: 1rem 1.5rem;
-          border-bottom: 1px solid #eee;
-        }
-        .modal-header h3 { margin: 0; font-size: 1.25rem; }
-        .modal-close { background: none; border: none; font-size: 1.5rem; cursor: pointer; }
-        .modal-body { padding: 1.5rem; }
-        .results-list { display: flex; flex-direction: column; gap: 1rem; }
-        .result-item {
-          padding: 1rem;
-          border: 1px solid #ddd;
-          border-radius: 8px;
-          background: #f9f9f9;
-        }
-        .result-header {
-          display: flex; justify-content: space-between; align-items: center;
-          margin-bottom: 0.5rem;
-        }
-        .attempt-number { font-weight: bold; }
-        .score { font-weight: bold; color: #007bff; }
-        .result-details {
-          display: flex; justify-content: space-between;
-          font-size: 0.9rem; color: #666;
-        }
-        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid #007bff; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        .alert-error { color: #d9534f; background: #f2dede; border: 1px solid #ebccd1; padding: 0.75rem; border-radius: 4px; margin-bottom: 1rem; }
-      `}</style>
     </div>
   );
 }

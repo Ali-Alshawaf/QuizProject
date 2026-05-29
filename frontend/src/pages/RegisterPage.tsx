@@ -5,6 +5,8 @@ import { authApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons';
 
 export default function RegisterPage() {
   const [displayName, setDisplayName] = useState('');
@@ -38,7 +40,7 @@ export default function RegisterPage() {
         <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '.6rem',
             fontWeight: 800, fontSize: '1.4rem', letterSpacing: '-.02em' }}>
-            <div className="logo-icon" style={{ width: 40, height: 40, fontSize: '1.1rem' }}>✦</div>
+            <div className="logo-icon" style={{ width: 40, height: 40, fontSize: '1.1rem' }}><FontAwesomeIcon icon={faWandMagicSparkles} /></div>
             QuizAI
           </div>
         </div>

@@ -1,6 +1,5 @@
-// utilities for pulling plain text out of uploaded files in the browser
-
-// note: the library imports are dynamic in order to keep the initial bundle small.
+// Utilities for pulling plain text out of uploaded files in the browser.
+// Dynamic imports keep the initial bundle small.
 
 type ExtractionResult = { text: string; isImage: boolean };
 
@@ -8,30 +7,33 @@ export async function extractTextFromFile(file: File): Promise<ExtractionResult>
   const name = file.name.toLowerCase();
   const ext = name.split('.').pop() || '';
 
-  // image types -> OCR
+  // Images — OCR via Tesseract
   if (file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|tiff?)$/.test(name)) {
     const Tesseract = await import('tesseract.js');
-    // simple API that downloads the worker and language automatically
     const { data: { text } } = await Tesseract.recognize(file, 'eng');
     return { text, isImage: true };
   }
 
+  // PDF — parallel page extraction for speed
   if (ext === 'pdf') {
-    // pdfjs-dist has a big worker; using the legacy build includes the worker in the
-    // bundle which avoids having to configure `workerSrc` manually.
     const pdfjsLib = await import('pdfjs-dist/legacy/build/pdf');
     const arrayBuffer = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-    let text = '';
-    for (let i = 1; i <= pdf.numPages; i++) {
-      const page = await pdf.getPage(i);
-      const content = await page.getTextContent();
-      const pageText = content.items.map((item: any) => item.str).join(' ');
-      text += pageText + '\n';
-    }
-    return { text, isImage: false };
+
+    // Load all pages concurrently
+    const pageNumbers = Array.from({ length: pdf.numPages }, (_, i) => i + 1);
+    const pageTexts = await Promise.all(
+      pageNumbers.map(async (pageNum) => {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        return content.items.map((item: any) => item.str).join(' ');
+      })
+    );
+
+    return { text: pageTexts.join('\n'), isImage: false };
   }
 
+  // DOCX
   if (ext === 'docx') {
     const mammoth = await import('mammoth');
     const arrayBuffer = await file.arrayBuffer();
@@ -39,7 +41,7 @@ export async function extractTextFromFile(file: File): Promise<ExtractionResult>
     return { text: value, isImage: false };
   }
 
-  // everything else we treat as plain text
+  // Plain text / everything else
   const text = await file.text();
   return { text, isImage: false };
 }

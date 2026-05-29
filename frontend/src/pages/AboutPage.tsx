@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react';
 import useInView from '../hooks/useInView';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import { faBolt, faBrain, faFileLines, faBullseye, faBookOpen, faClock, faStar, faWandMagicSparkles } from '@fortawesome/free-solid-svg-icons';
 
 /* ─── Feature card ──────────────────────────────────────────── */
 function FeatureCard({ icon, title, desc, delay, inView }: {
-  icon: string; title: string; desc: string; delay: number; inView: boolean;
+  icon: IconDefinition; title: string; desc: string; delay: number; inView: boolean;
 }) {
   return (
     <div style={{
       padding: '1.6rem',
       borderRadius: 16,
-      background: 'rgba(255,255,255,.75)',
-      border: '1px solid rgba(79,93,192,.12)',
+      background: 'var(--bg-surface)',
+      border: '1px solid var(--border)',
       boxShadow: '0 2px 16px rgba(79,93,192,.07)',
       backdropFilter: 'blur(8px)',
       transition: 'transform .25s, box-shadow .25s, border-color .25s',
@@ -22,36 +25,36 @@ function FeatureCard({ icon, title, desc, delay, inView }: {
         const el = e.currentTarget as HTMLDivElement;
         el.style.transform = 'translateY(-4px)';
         el.style.boxShadow = '0 8px 32px rgba(79,93,192,.14)';
-        el.style.borderColor = 'rgba(79,93,192,.3)';
+        el.style.borderColor = 'var(--violet-300)';
       }}
       onMouseLeave={e => {
         const el = e.currentTarget as HTMLDivElement;
         el.style.transform = 'translateY(0)';
         el.style.boxShadow = '0 2px 16px rgba(79,93,192,.07)';
-        el.style.borderColor = 'rgba(79,93,192,.12)';
+        el.style.borderColor = 'var(--border)';
       }}>
       <div style={{
         fontSize: '1.5rem', marginBottom: '.75rem', lineHeight: 1,
         display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
         width: 48, height: 48, borderRadius: 12,
         background: 'linear-gradient(135deg, rgba(79,93,192,.12), rgba(124,58,237,.08))',
-      }}>{icon}</div>
+      }}><FontAwesomeIcon icon={icon} /></div>
       <h3 style={{
         fontWeight: 700, fontSize: '1rem', marginBottom: '.4rem',
-        color: '#1e2a5e', letterSpacing: '.01em',
+        color: 'var(--text)', letterSpacing: '.01em',
       }}>{title}</h3>
-      <p style={{ color: '#5a6a9a', fontSize: '.875rem', lineHeight: 1.8, margin: 0 }}>{desc}</p>
+      <p style={{ color: 'var(--text2)', fontSize: '.875rem', lineHeight: 1.8, margin: 0 }}>{desc}</p>
     </div>
   );
 }
 
-const FEATURES = [
-  { icon: '⚡', title: 'توليد فوري',          desc: 'أضف نصًا أو ملفًا أو صورة واحصل على اختبار متكامل في ثوانٍ دون أي إعداد مسبق.' },
-  { icon: '🧠', title: 'أسئلة ذكية',          desc: 'تستخرج النماذج اللغوية المفاهيم الجوهرية وتحوّلها إلى أسئلة تقيس الفهم الحقيقي.' },
-  { icon: '📄', title: 'جميع صيغ الملفات',   desc: 'PDF وDOCX والصور والنص العادي — تقرأ المنصة كل شيء وتحوّله إلى اختبار منظّم.' },
-  { icon: '🎯', title: 'مستويات متعددة',      desc: 'اختر بين التذكر السهل أو الفهم المفاهيمي أو مستوى التطبيق والتحليل العميق.' },
-  { icon: '📚', title: 'بنك أسئلة تفاعلي',   desc: 'أنشئ مكتبة أسئلة شخصية يمكن إعادة استخدامها في أي وقت للمراجعة أو التقييم.' },
-  { icon: '⏱️', title: 'توفير الوقت',         desc: 'اختصر ساعات إعداد الأسئلة يدويًا وركّز على تطوير العملية التعليمية وتحسين التجربة.' },
+const FEATURES: Array<{ icon: IconDefinition; title: string; desc: string }> = [
+  { icon: faBolt,      title: 'توليد فوري',          desc: 'أضف نصًا أو ملفًا أو صورة واحصل على اختبار متكامل في ثوانٍ دون أي إعداد مسبق.' },
+  { icon: faBrain,     title: 'أسئلة ذكية',          desc: 'تستخرج النماذج اللغوية المفاهيم الجوهرية وتحوّلها إلى أسئلة تقيس الفهم الحقيقي.' },
+  { icon: faFileLines, title: 'جميع صيغ الملفات',   desc: 'PDF وDOCX والصور والنص العادي — تقرأ المنصة كل شيء وتحوّله إلى اختبار منظّم.' },
+  { icon: faBullseye,  title: 'مستويات متعددة',      desc: 'اختر بين التذكر السهل أو الفهم المفاهيمي أو مستوى التطبيق والتحليل العميق.' },
+  { icon: faBookOpen,  title: 'بنك أسئلة تفاعلي',   desc: 'أنشئ مكتبة أسئلة شخصية يمكن إعادة استخدامها في أي وقت للمراجعة أو التقييم.' },
+  { icon: faClock,     title: 'توفير الوقت',         desc: 'اختصر ساعات إعداد الأسئلة يدويًا وركّز على تطوير العملية التعليمية وتحسين التجربة.' },
 ];
 
 /* ═══════════════════════════════════════════════════════════════ */
@@ -97,7 +100,7 @@ export default function AboutPage() {
         padding: 0,
         display: 'flex', flexDirection: 'column', alignItems: 'center',
         overflow: 'hidden',
-        background: 'linear-gradient(145deg, #eef0fb 0%, #f5f0ff 40%, #fdf4ff 70%, #fff0f8 100%)',
+        background: 'var(--bg-primary)',
       }}>
 
         {/* ── Ambient blobs ── */}
@@ -130,12 +133,12 @@ export default function AboutPage() {
           <div style={{
             display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
             width: 80, height: 80, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #3b4abf, #7c3aed)',
+            background: 'linear-gradient(135deg, var(--primary-hover), var(--violet-600))',
             fontSize: '1.8rem', fontWeight: 900, marginBottom: '1.5rem',
             position: 'relative',
             animation: heroVisible ? 'fadeUp .5s ease both, float 5s 1s ease-in-out infinite' : 'none',
             boxShadow: '0 8px 32px rgba(79,93,192,.35)',
-            color: '#fff',
+            color: 'white',
             fontFamily: "'Noto Kufi Arabic', sans-serif",
           }}>
             م
@@ -151,7 +154,7 @@ export default function AboutPage() {
             <span style={{
               display: 'inline-block',
               fontSize: '.8rem', fontWeight: 700, letterSpacing: '.04em',
-              color: '#4f5dc0', marginBottom: '.9rem',
+              color: 'var(--primary-hover)', marginBottom: '.9rem',
               background: 'rgba(79,93,192,.08)',
               padding: '.35rem 1rem', borderRadius: 99,
               border: '1px solid rgba(79,93,192,.2)',
@@ -165,13 +168,13 @@ export default function AboutPage() {
             fontWeight: 900,
             fontSize: 'clamp(1.9rem, 6vw, 3.1rem)',
             lineHeight: 1.3, letterSpacing: '.01em',
-            color: '#1e2a5e',
+            color: 'var(--text)',
             marginBottom: '1rem',
             animation: heroVisible ? 'fadeUp .6s 150ms ease both' : 'none',
           }}>
             منصة ذكية لتحويل{' '}
             <span style={{
-              background: 'linear-gradient(90deg, #4f5dc0, #7c3aed, #ec4899)',
+              background: 'linear-gradient(90deg, var(--primary-hover), var(--violet-600), var(--rose-500))',
               backgroundSize: '200% auto',
               WebkitBackgroundClip: 'text',
               WebkitTextFillColor: 'transparent',
@@ -184,7 +187,7 @@ export default function AboutPage() {
           {/* Divider */}
           <div style={{
             width: 60, height: 3, borderRadius: 99,
-            background: 'linear-gradient(90deg, #4f5dc0, #a78bfa)',
+            background: 'linear-gradient(90deg, var(--primary-hover), var(--violet-400))',
             margin: '0 auto 1.1rem',
             animation: heroVisible ? 'fadeUp .5s 220ms ease both' : 'none',
           }} />
@@ -192,7 +195,7 @@ export default function AboutPage() {
           {/* Sub */}
           <p style={{
             fontSize: 'clamp(.9rem, 2vw, 1.05rem)', lineHeight: 1.9,
-            color: '#5a6a9a', maxWidth: 560, margin: '0 auto',
+            color: 'var(--text2)', maxWidth: 560, margin: '0 auto',
             animation: heroVisible ? 'fadeUp .6s 280ms ease both' : 'none',
           }}>
             تعتمد منصة مِسبار على تقنيات الذكاء الاصطناعي لمساعدة المتعلمين والمدربين
@@ -208,28 +211,28 @@ export default function AboutPage() {
           <div style={{
             borderRadius: 20,
             background: 'linear-gradient(135deg, rgba(79,93,192,.08) 0%, rgba(124,58,237,.05) 100%)',
-            border: '1px solid rgba(79,93,192,.18)',
+            border: '1px solid var(--border)',
             padding: 'clamp(1.5rem, 4vw, 2.5rem)',
             animation: missionInView ? 'fadeUp .6s ease both' : 'none',
           }}>
             <div style={{
               fontSize: '.75rem', fontWeight: 700, letterSpacing: '.06em',
-              color: '#7c3aed', marginBottom: '.9rem',
+              color: 'var(--violet-600)', marginBottom: '.9rem',
               display: 'flex', alignItems: 'center', gap: '.5rem', justifyContent: 'flex-end',
             }}>
               <span>ما نقدّمه</span>
-              <span>🎯</span>
+              <FontAwesomeIcon icon={faBullseye} />
             </div>
             <p style={{
               fontSize: 'clamp(.9rem, 2vw, 1.05rem)', lineHeight: 2,
-              color: '#2d3a6e', margin: 0,
+              color: 'var(--text2)', margin: 0,
             }}>
               تتيح المنصة تحويل أي محتوى تعليمي — سواء كان{' '}
-              <strong style={{ color: '#4f5dc0', fontWeight: 700 }}>نصوصًا، ملفات PDF، أو حتى صور</strong>{' '}
+              <strong style={{ color: 'var(--primary-hover)', fontWeight: 700 }}>نصوصًا، ملفات PDF، أو حتى صور</strong>{' '}
               — إلى أسئلة اختيار من متعدد بشكل تلقائي ومنظّم. تستخدم المنصة نماذج لغوية متقدمة
               لتحليل المحتوى واستخراج المفاهيم الأساسية، ثم تحويلها إلى أسئلة يمكن استخدامها
               في الاختبارات أو المراجعة. كما توفر إمكانية إنشاء{' '}
-              <strong style={{ color: '#4f5dc0', fontWeight: 700 }}>بنك أسئلة تفاعلي</strong>{' '}
+              <strong style={{ color: 'var(--primary-hover)', fontWeight: 700 }}>بنك أسئلة تفاعلي</strong>{' '}
               يساعد المستخدمين على تقييم فهمهم للمادة التعليمية.
             </p>
           </div>
@@ -242,13 +245,13 @@ export default function AboutPage() {
         }}>
           <div style={{
             fontSize: '.75rem', fontWeight: 700, letterSpacing: '.06em',
-            color: '#5a6a9a', marginBottom: '1.25rem',
+            color: 'var(--muted2)', marginBottom: '1.25rem',
             textAlign: 'right',
             animation: featInView ? 'fadeUp .5s ease both' : 'none',
             display: 'flex', alignItems: 'center', gap: '.5rem', justifyContent: 'flex-end',
           }}>
             <span>ما يجعل المنصة مميزة</span>
-            <span>✨</span>
+            <FontAwesomeIcon icon={faWandMagicSparkles} />
           </div>
           <div style={{
             display: 'grid',
@@ -270,7 +273,7 @@ export default function AboutPage() {
           <div style={{
             borderRadius: 20,
             background: 'linear-gradient(135deg, rgba(236,72,153,.05) 0%, rgba(167,139,250,.08) 100%)',
-            border: '1px solid rgba(167,139,250,.25)',
+            border: '1px solid var(--border)',
             padding: 'clamp(1.5rem, 4vw, 2.5rem)',
             animation: visionInView ? 'fadeUp .6s ease both' : 'none',
             position: 'relative', overflow: 'hidden',
@@ -279,25 +282,25 @@ export default function AboutPage() {
             <div style={{
               position: 'absolute', top: '-10px', left: '1.5rem',
               fontSize: '8rem', lineHeight: 1, opacity: .05,
-              color: '#4f5dc0', fontFamily: 'Georgia, serif',
+              color: 'var(--primary-hover)', fontFamily: 'Georgia, serif',
               pointerEvents: 'none', userSelect: 'none',
             }}>«</div>
 
             <div style={{
               fontSize: '.75rem', fontWeight: 700, letterSpacing: '.06em',
-              color: '#ec4899', marginBottom: '.9rem',
+              color: 'var(--rose-500)', marginBottom: '.9rem',
               display: 'flex', alignItems: 'center', gap: '.5rem', justifyContent: 'flex-end',
             }}>
               <span>رؤيتنا</span>
-              <span>🌟</span>
+              <FontAwesomeIcon icon={faStar} />
             </div>
             <p style={{
               fontSize: 'clamp(.9rem, 2vw, 1.05rem)', lineHeight: 2,
-              color: '#2d3a6e', margin: 0,
+              color: 'var(--text2)', margin: 0,
             }}>
               سواء كنت تستعد للاختبارات، أو ترغب في إنشاء أسئلة لأي محتوى تعليمي بهدف
               التدريب أو التقييم، فإن منصة مِسبار تحوّل المحتوى التعليمي إلى{' '}
-              <strong style={{ color: '#7c3aed', fontWeight: 700 }}>
+              <strong style={{ color: 'var(--violet-600)', fontWeight: 700 }}>
                 تجربة تعلم تفاعلية
               </strong>{' '}
               تساعد على الفهم والمراجعة بشكل أسرع وأكثر كفاءة — مما يُمكّن المعلمين والمدربين

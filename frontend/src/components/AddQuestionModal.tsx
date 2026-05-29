@@ -4,6 +4,15 @@ import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import { quizApi } from '../services/api';
 import type { Question } from '../types';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import {
+  faWandMagicSparkles, faPen, faFileLines, faImage,
+  faXmark, faCheck, faGear, faBars,
+  faArrowUpFromBracket, faLightbulb,
+  faFolderOpen, faHourglassHalf, faPlus, faTrash,
+} from '@fortawesome/free-solid-svg-icons';
+import { serializeCorrectAnswers, normalizeImageUrl } from '../utils/answers';
 
 interface AddQuestionModalProps {
   isOpen: boolean;
@@ -15,10 +24,10 @@ interface AddQuestionModalProps {
 type Tab          = 'manual' | 'file' | 'image';
 type QuestionType = 'mcq' | 'truefalse';
 
-const TAB_CONFIG = {
-  manual: { icon: '✎', labelEn: 'Manual', labelAr: 'يدوي', color: 'var(--violet-600)' },
-  file:   { icon: '📄', labelEn: 'File',   labelAr: 'ملف',  color: 'var(--sky-600)'    },
-  image:  { icon: '🖼️', labelEn: 'Image',  labelAr: 'صورة', color: 'var(--blush-500, #e0507c)' },
+const TAB_CONFIG: Record<Tab, { icon: IconDefinition; labelEn: string; labelAr: string; color: string }> = {
+  manual: { icon: faPen,       labelEn: 'Manual', labelAr: 'يدوي', color: 'var(--violet-600)' },
+  file:   { icon: faFileLines, labelEn: 'File',   labelAr: 'ملف',  color: 'var(--sky-600)'    },
+  image:  { icon: faImage,     labelEn: 'Image',  labelAr: 'صورة', color: 'var(--blush-500, #e0507c)' },
 };
 
 const TF_EN = ['True', 'False'];
@@ -39,9 +48,10 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
   // Manual
   const [manualQuestion,       setManualQuestion]       = useState('');
   const [manualOptions,        setManualOptions]        = useState(['', '', '', '']);
-  const [manualCorrect,        setManualCorrect]        = useState(0);
+  const [manualCorrects,       setManualCorrects]       = useState<number[]>([0]); // indices
   const [manualExplanation,    setManualExplanation]    = useState('');
-  const [manualImageUrl,       setManualImageUrl]       = useState('');
+  const [manualImageUrl,       setManualImageUrl]       = useState('');   // server URL (persisted)
+  const [manualPreviewUrl,     setManualPreviewUrl]     = useState('');   // blob URL (display only)
   const [manualImageUploading, setManualImageUploading] = useState(false);
   const [manualImageFile,      setManualImageFile]      = useState<File | null>(null);
 
@@ -60,11 +70,33 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
 
   const tfOpts = ar ? TF_AR : TF_EN;
 
+  const MAX_OPTIONS = 8;
+  const MIN_OPTIONS = 2;
+
   const handleTypeChange = (type: QuestionType) => {
     setQType(type);
-    setManualCorrect(0);
-    setManualOptions(['', '', '', '']);
+    setManualCorrects([0]);
+    setManualOptions(type === 'truefalse' ? ['', ''] : ['', '', '', '']);
     setError('');
+  };
+
+  const addOption = () => {
+    if (manualOptions.length >= MAX_OPTIONS) return;
+    setManualOptions(prev => [...prev, '']);
+  };
+
+  const removeOption = (idx: number) => {
+    if (manualOptions.length <= MIN_OPTIONS) return;
+    setManualOptions(prev => prev.filter((_, j) => j !== idx));
+    setManualCorrects(prev =>
+      prev.filter(i => i !== idx).map(i => (i > idx ? i - 1 : i))
+    );
+  };
+
+  const toggleCorrect = (idx: number) => {
+    setManualCorrects(prev =>
+      prev.includes(idx) ? prev.filter(i => i !== idx) : [...prev, idx]
+    );
   };
 
   const mapQuestions = (rawQs: any[], offset = 0): Question[] =>
@@ -77,6 +109,9 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
       orderIndex: questionCount + offset + i,
     }));
 
+  const isPdf = (f: File) =>
+    f.name.toLowerCase().endsWith('.pdf') || f.type === 'application/pdf';
+
   const extractAndParse = async (
     f: File,
     setExtracting: (v: boolean) => void,
@@ -85,12 +120,19 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
   ) => {
     setExtracting(true); setExtractedText(null); setQuestions([]); setError('');
     try {
+      if (isPdf(f)) {
+        const fd = new FormData(); fd.append('file', f);
+        const res = await quizApi.extractFromFile(fd);
+        if (res.extractedText) setExtractedText(res.extractedText);
+        setQuestions(mapQuestions(res.questions ?? []));
+        return;
+      }
       const { extractTextFromFile } = await import('../utils/extraction');
       const { text } = await extractTextFromFile(f);
       setExtractedText(text);
       const response = await quizApi.extractQuestions({ content: text });
       setQuestions(mapQuestions(response.questions));
-    } catch {
+    } catch (err) {
       try {
         const fd = new FormData(); fd.append('file', f);
         const res = await quizApi.extractFromFile(fd);
@@ -98,8 +140,8 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
         setQuestions(mapQuestions(res.questions ?? []));
       } catch (inner) {
         setError(axios.isAxiosError(inner)
-          ? inner.response?.data?.message || 'Extraction failed'
-          : (ar ? 'حدث خطأ' : 'An error occurred'));
+          ? inner.response?.data?.message || (ar ? 'فشل استخراج الأسئلة' : 'Extraction failed')
+          : (ar ? 'حدث خطأ في الاستخراج' : 'An error occurred during extraction'));
       }
     } finally { setExtracting(false); }
   };
@@ -143,17 +185,32 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
   };
 
   const addManualQuestion = () => {
-    if (!manualQuestion.trim()) { setError(ar ? 'أدخل نص السؤال' : 'Enter question text'); return; }
-    if (qType === 'mcq' && manualOptions.some(o => !o.trim())) {
-      setError(ar ? 'أكمل جميع الخيارات' : 'Complete all options'); return;
+    // Block submission if image upload is still in progress — imageUrl would be null
+    if (manualImageUploading) {
+      setError(ar ? 'يرجى الانتظار حتى يكتمل رفع الصورة.' : 'Please wait for the image to finish uploading.');
+      return;
     }
-    const opts    = qType === 'truefalse' ? tfOpts : manualOptions.map(o => o.trim());
-    const correct = opts[manualCorrect];
+    if (!manualQuestion.trim()) {
+      setError(ar ? 'نص السؤال مطلوب.' : 'Question text is required.'); return;
+    }
+    const opts = qType === 'truefalse' ? tfOpts : manualOptions.map(o => o.trim());
+    if (qType === 'mcq') {
+      if (opts.some(o => !o)) { setError(ar ? 'لا يمكن أن يكون نص الخيار فارغاً.' : 'Option text cannot be empty.'); return; }
+      const unique = new Set(opts.map(o => o.toLowerCase()));
+      if (unique.size < opts.length) { setError(ar ? 'الخيارات المكررة غير مسموحة.' : 'Duplicate options are not allowed.'); return; }
+    }
+    if (manualCorrects.length === 0) {
+      setError(ar ? 'يرجى تحديد إجابة صحيحة واحدة على الأقل.' : 'Please select at least one correct answer.'); return;
+    }
+    const selectedOpts = manualCorrects.map(i => opts[i]).filter(Boolean);
+    if (selectedOpts.length === 0) {
+      setError(ar ? 'الإجابة الصحيحة المحددة غير صالحة.' : 'Selected correct answer is invalid.'); return;
+    }
     onAdd({
       id: -(questionCount + 1),
       questionText: manualQuestion.trim(),
       options: opts,
-      correctAnswer: correct,
+      correctAnswer: serializeCorrectAnswers(selectedOpts),
       explanation: manualExplanation.trim(),
       orderIndex: questionCount,
       imageUrl: manualImageUrl.trim() || null,
@@ -162,13 +219,17 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
   };
 
   const resetForm = () => {
-    setManualQuestion(''); setManualOptions(['', '', '', '']); setManualCorrect(0);
-    setManualExplanation(''); setManualImageUrl(''); setManualImageFile(null);
+    setManualQuestion(''); setManualOptions(['', '', '', '']); setManualCorrects([0]);
+    setManualExplanation('');
+    if (manualPreviewUrl) URL.revokeObjectURL(manualPreviewUrl);
+    setManualImageUrl(''); setManualPreviewUrl(''); setManualImageFile(null);
     setManualImageUploading(false); setQType('mcq');
     setFileData(null); setFileExtractedText(null); setFileQuestions([]);
     setImageData(null); setImageExtractedText(null); setImageQuestions([]);
     setError(''); setTab('manual');
   };
+
+  void manualImageFile;
 
   if (!isOpen) return null;
 
@@ -176,41 +237,26 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
     <>
       <style>{`
         .aqm-ta { resize: vertical; min-height: 90px; width: 100%; box-sizing: border-box; direction: inherit; }
-        .aqm-type-card {
-          display: flex; align-items: center; gap: .6rem;
-          padding: .65rem .9rem; border-radius: 10px; cursor: pointer;
-          font-family: var(--font); transition: all .18s; width: 100%;
-        }
-        .aqm-type-card:hover { filter: brightness(.97); }
-        .aqm-tf-btn {
-          display: flex; align-items: center; gap: .75rem;
-          padding: .8rem 1rem; border-radius: 12px; cursor: pointer;
-          width: 100%; font-family: var(--font); transition: all .18s;
-        }
-        .aqm-tf-btn:hover { filter: brightness(.97); }
       `}</style>
 
-      <div style={{
-        position: 'fixed', inset: 0, background: 'rgba(26,35,64,0.45)',
-        backdropFilter: 'blur(6px)', display: 'flex', alignItems: 'center',
-        justifyContent: 'center', zIndex: 1000, padding: '1rem',
-      }}>
-        <div style={{
-          width: '100%', maxWidth: 600, maxHeight: '92vh', overflowY: 'auto',
-          background: 'rgba(255,255,255,0.97)', backdropFilter: 'blur(20px)',
-          borderRadius: 'var(--radius-lg)', border: '1px solid var(--border)',
-          boxShadow: 'var(--shadow-lg)', direction: isRtl ? 'rtl' : 'ltr',
-          display: 'flex', flexDirection: 'column',
-        }}>
+      <div className="modal-overlay">
+        <div
+          className="modal-panel"
+          style={{
+            width: '100%', maxWidth: 600,
+            margin: 'auto', flexShrink: 0,
+            direction: isRtl ? 'rtl' : 'ltr',
+            display: 'flex', flexDirection: 'column',
+          }}
+        >
 
           {/* Header */}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center',
             padding: '1.25rem 1.5rem 1rem', borderBottom: '1px solid var(--border)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '.65rem' }}>
-              <div style={{ width: 36, height: 36, borderRadius: 10,
-                background: 'linear-gradient(135deg, var(--violet-400), var(--sky-400))',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-                fontSize: '1rem', color: 'white' }}>✦</div>
+              <div className="icon-box-brand md">
+                <FontAwesomeIcon icon={faWandMagicSparkles} />
+              </div>
               <div>
                 <h2 style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--text)', margin: 0 }}>
                   {ar ? 'إضافة سؤال' : 'Add Question'}
@@ -220,12 +266,9 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 </p>
               </div>
             </div>
-            <button onClick={onClose} style={{
-              background: 'rgba(239,68,68,.07)', border: '1px solid rgba(239,68,68,.18)',
-              width: 32, height: 32, borderRadius: 8, cursor: 'pointer',
-              color: '#ef4444', fontSize: '.85rem', fontWeight: 700,
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-            }}>✕</button>
+            <button className="modal-close-btn" onClick={onClose}>
+              <FontAwesomeIcon icon={faXmark} />
+            </button>
           </div>
 
           {/* Tabs */}
@@ -242,7 +285,8 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                   fontFamily: 'var(--font)', fontSize: '.85rem', fontWeight: active ? 700 : 500,
                   cursor: 'pointer', transition: 'all .18s', whiteSpace: 'nowrap',
                 }}>
-                  <span>{c.icon}</span>{ar ? c.labelAr : c.labelEn}
+                  <FontAwesomeIcon icon={c.icon} />
+                  {ar ? c.labelAr : c.labelEn}
                 </button>
               );
             })}
@@ -259,58 +303,56 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 {/* ── Question Type Switcher ── */}
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label className="label" style={{ display: 'flex', alignItems: 'center', gap: '.35rem', marginBottom: '.5rem' }}>
-                    <span style={{ color: 'var(--violet-500)' }}>⚙</span>
+                    <span style={{ color: 'var(--violet-500)' }}><FontAwesomeIcon icon={faGear} /></span>
                     {ar ? 'نوع السؤال' : 'Question Type'}
                   </label>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '.5rem' }}>
 
                     {/* MCQ card */}
-                    <button type="button" className="aqm-type-card"
+                    <button
+                      type="button"
+                      className={`aqm-type-card${qType === 'mcq' ? ' sel-violet' : ''}`}
                       onClick={() => handleTypeChange('mcq')}
-                      style={{
-                        border: `2px solid ${qType === 'mcq' ? 'var(--violet-500)' : 'var(--border)'}`,
-                        background: qType === 'mcq' ? 'rgba(139,92,246,.07)' : 'rgba(255,255,255,.6)',
-                      }}>
+                    >
                       <div style={{
                         width: 36, height: 36, borderRadius: 9, flexShrink: 0,
-                        background: qType === 'mcq' ? 'var(--violet-500)' : 'var(--violet-100)',
+                        background: qType === 'mcq' ? 'var(--primary)' : 'var(--primary-subtle)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         fontSize: '.9rem', transition: 'all .18s',
                       }}>
-                        <span style={{ color: qType === 'mcq' ? 'white' : 'var(--violet-500)', fontWeight: 800 }}>
-                          {qType === 'mcq' ? '✓' : '☰'}
+                        <span style={{ color: qType === 'mcq' ? 'white' : 'var(--primary)', fontWeight: 800 }}>
+                          <FontAwesomeIcon icon={qType === 'mcq' ? faCheck : faBars} />
                         </span>
                       </div>
                       <div style={{ textAlign: isRtl ? 'right' : 'left' }}>
                         <p style={{ margin: 0, fontWeight: 700, fontSize: '.85rem',
-                          color: qType === 'mcq' ? 'var(--violet-700)' : 'var(--text)' }}>
+                          color: qType === 'mcq' ? 'var(--primary-active)' : 'var(--text)' }}>
                           {ar ? 'اختيار من متعدد' : 'Multiple Choice'}
                         </p>
                         <p style={{ margin: 0, fontSize: '.7rem', color: 'var(--muted2)' }}>
-                          {ar ? '4 خيارات' : '4 options'}
+                          {ar ? '2-8 خيارات' : '2–8 options'}
                         </p>
                       </div>
                     </button>
 
                     {/* True/False card */}
-                    <button type="button" className="aqm-type-card"
+                    <button
+                      type="button"
+                      className={`aqm-type-card${qType === 'truefalse' ? ' sel-sky' : ''}`}
                       onClick={() => handleTypeChange('truefalse')}
-                      style={{
-                        border: `2px solid ${qType === 'truefalse' ? '#0891b2' : 'var(--border)'}`,
-                        background: qType === 'truefalse' ? 'rgba(8,145,178,.07)' : 'rgba(255,255,255,.6)',
-                      }}>
+                    >
                       <div style={{
                         width: 36, height: 36, borderRadius: 9, flexShrink: 0,
-                        background: qType === 'truefalse' ? '#0891b2' : 'rgba(8,145,178,.12)',
+                        background: qType === 'truefalse' ? 'var(--sky-600)' : 'var(--sky-100)',
                         display: 'flex', alignItems: 'center', justifyContent: 'center',
                         transition: 'all .18s',
                       }}>
-                        <span style={{ color: qType === 'truefalse' ? 'white' : '#0891b2',
+                        <span style={{ color: qType === 'truefalse' ? 'white' : 'var(--sky-600)',
                           fontWeight: 900, fontSize: '.75rem' }}>T/F</span>
                       </div>
                       <div style={{ textAlign: isRtl ? 'right' : 'left' }}>
                         <p style={{ margin: 0, fontWeight: 700, fontSize: '.85rem',
-                          color: qType === 'truefalse' ? '#0e7490' : 'var(--text)' }}>
+                          color: qType === 'truefalse' ? 'var(--sky-700)' : 'var(--text)' }}>
                           {ar ? 'صح أو خطأ' : 'True / False'}
                         </p>
                         <p style={{ margin: 0, fontSize: '.7rem', color: 'var(--muted2)' }}>
@@ -324,7 +366,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 {/* Question text */}
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label className="label" style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
-                    <span style={{ color: 'var(--violet-500)' }}>✎</span>
+                    <span style={{ color: 'var(--violet-500)' }}><FontAwesomeIcon icon={faPen} /></span>
                     {ar ? 'نص السؤال' : 'Question Text'}
                   </label>
                   <textarea className="input aqm-ta"
@@ -336,35 +378,86 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 {/* Question image */}
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label className="label" style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
-                    <span style={{ color: 'var(--sky-500)' }}>🖼️</span>
+                    <span style={{ color: 'var(--sky-500)' }}><FontAwesomeIcon icon={faImage} /></span>
                     {ar ? 'صورة السؤال (اختياري)' : 'Question Image (optional)'}
                   </label>
-                  <input id="manual-image-input" type="file" accept="image/*" style={{ display: 'none' }}
+                  <input id="manual-image-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif" style={{ display: 'none' }}
                     onChange={async e => {
-                      const f = e.target.files?.[0] ?? null; if (!f) return;
-                      setManualImageFile(f); setManualImageUploading(true);
-                      try { const res = await quizApi.uploadQuestionImage(f); setManualImageUrl(res.url); }
-                      catch { setError(ar ? 'فشل رفع الصورة' : 'Failed to upload image'); setManualImageFile(null); setManualImageUrl(''); }
-                      finally { setManualImageUploading(false); }
+                      const f = e.target.files?.[0] ?? null;
+                      e.target.value = '';
+                      if (!f) return;
+                      const ALLOWED = ['image/png','image/jpeg','image/webp','image/gif'];
+                      if (!ALLOWED.includes(f.type)) {
+                        setError(ar ? 'نوع الملف غير مدعوم. الأنواع المسموح بها: PNG، JPG، WEBP، GIF.' : 'Unsupported file type. Allowed: PNG, JPG, WEBP, GIF.');
+                        return;
+                      }
+                      if (f.size > 10 * 1024 * 1024) {
+                        setError(ar ? 'حجم الملف يتجاوز الحد الأقصى (10 ميغابايت).' : 'File too large. Maximum 10 MB.');
+                        return;
+                      }
+                      // Show blob URL immediately — no network needed, 100% reliable
+                      if (manualPreviewUrl) URL.revokeObjectURL(manualPreviewUrl);
+                      const blobUrl = URL.createObjectURL(f);
+                      setManualPreviewUrl(blobUrl);
+                      setManualImageFile(f); setManualImageUploading(true); setError('');
+                      try {
+                        const res = await quizApi.uploadQuestionImage(f);
+                        setManualImageUrl(res.url); // server URL for persistence
+                      } catch (err: unknown) {
+                        const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+                        setError(msg ?? (ar ? 'فشل رفع الصورة. حاول مرة أخرى.' : 'Image upload failed. Please try again.'));
+                        URL.revokeObjectURL(blobUrl);
+                        setManualPreviewUrl(''); setManualImageFile(null); setManualImageUrl('');
+                      } finally { setManualImageUploading(false); }
                     }} />
-                  {!manualImageUrl ? (
+                  {!manualPreviewUrl && !manualImageUrl ? (
                     <button type="button" className="btn btn-soft"
                       onClick={() => document.getElementById('manual-image-input')?.click()}
                       disabled={manualImageUploading}
-                      style={{ fontSize: '.82rem', padding: '.45rem .9rem', width: '100%', justifyContent: 'center' }}>
-                      {manualImageUploading ? (ar ? '⏳ جاري الرفع…' : '⏳ Uploading…') : (ar ? '⬆ اختيار صورة' : '⬆ Choose image')}
+                      style={{ fontSize: '.82rem', padding: '.45rem .9rem', width: '100%', justifyContent: 'center',
+                        display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+                      {manualImageUploading
+                        ? <><FontAwesomeIcon icon={faHourglassHalf} /> {ar ? 'جاري الرفع…' : 'Uploading…'}</>
+                        : <><FontAwesomeIcon icon={faArrowUpFromBracket} /> {ar ? 'اختيار صورة' : 'Choose image'}</>}
                     </button>
                   ) : (
                     <div style={{ display: 'flex', gap: '.75rem', alignItems: 'flex-start' }}>
                       <div style={{ width: 120, height: 80, borderRadius: 10, overflow: 'hidden',
-                        border: '1.5px solid var(--border2)', flexShrink: 0 }}>
-                        <img src={manualImageUrl} alt="preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                        border: '1.5px solid var(--border2)', flexShrink: 0,
+                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        background: 'var(--surface2)', position: 'relative' }}>
+                        {/* Use blob URL first (100% reliable), fall back to normalized server URL */}
+                        <img
+                          src={manualPreviewUrl || normalizeImageUrl(manualImageUrl) || ''}
+                          alt="preview"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                          onError={e => {
+                            const img = e.target as HTMLImageElement;
+                            img.style.display = 'none';
+                            const msg = img.nextElementSibling as HTMLElement | null;
+                            if (msg) msg.style.display = 'flex';
+                          }} />
+                        <span style={{ display: 'none', fontSize: '.72rem', color: 'var(--muted2)',
+                          fontStyle: 'italic', textAlign: 'center', padding: '.25rem',
+                          alignItems: 'center', justifyContent: 'center', position: 'absolute', inset: 0 }}>
+                          {ar ? 'تعذّر تحميل الصورة.' : 'Unable to preview image.'}
+                        </span>
+                        {manualImageUploading && (
+                          <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,.35)',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: 10 }}>
+                            <FontAwesomeIcon icon={faHourglassHalf} style={{ color: 'white', fontSize: '1.2rem' }} />
+                          </div>
+                        )}
                       </div>
-                      <button onClick={() => { setManualImageUrl(''); setManualImageFile(null); }}
+                      <button onClick={() => {
+                        if (manualPreviewUrl) URL.revokeObjectURL(manualPreviewUrl);
+                        setManualPreviewUrl(''); setManualImageUrl(''); setManualImageFile(null);
+                      }}
                         style={{ background: 'var(--blush-100,#ffeef2)', border: '1px solid rgba(240,124,160,.3)',
                           borderRadius: 8, padding: '.35rem .7rem', color: 'var(--blush-600,#c03060)',
-                          fontSize: '.78rem', cursor: 'pointer', fontFamily: 'var(--font)', fontWeight: 500 }}>
-                        {ar ? '✕ إزالة' : '✕ Remove'}
+                          fontSize: '.78rem', cursor: 'pointer', fontFamily: 'var(--font)', fontWeight: 500,
+                          display: 'inline-flex', alignItems: 'center', gap: '.3rem' }}>
+                        <FontAwesomeIcon icon={faXmark} /> {ar ? 'إزالة' : 'Remove'}
                       </button>
                     </div>
                   )}
@@ -381,42 +474,28 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                   {qType === 'truefalse' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem' }}>
                       {tfOpts.map((opt, i) => {
-                        const sel   = manualCorrect === i;
-                        const color = i === 0 ? '#2e9fe0' : '#ef4444';
+                        const sel = manualCorrects.includes(i);
                         return (
-                          <button key={i} type="button" className="aqm-tf-btn"
-                            onClick={() => setManualCorrect(i)}
-                            style={{
-                              border: `2px solid ${sel ? color : 'var(--border)'}`,
-                              background: sel ? `${color}12` : 'rgba(255,255,255,.65)',
-                              flexDirection: isRtl ? 'row-reverse' : 'row',
-                            }}>
-                            {/* icon */}
-                            <div style={{
-                              width: 38, height: 38, borderRadius: 10, flexShrink: 0,
-                              background: sel ? color : 'rgba(0,0,0,.08)',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              transition: 'all .18s',
-                            }}>
+                          <button
+                            key={i}
+                            type="button"
+                            className={`tf-answer-btn${sel ? (i === 0 ? ' sel-true' : ' sel-false') : ''}`}
+                            onClick={() => setManualCorrects([i])}
+                            style={{ flexDirection: isRtl ? 'row-reverse' : 'row' }}
+                          >
+                            <div className="tf-disc">
                               <span style={{ color: 'white', fontWeight: 900, fontSize: '1.15rem' }}>
-                                {i === 0 ? '✓' : '✕'}
+                                <FontAwesomeIcon icon={i === 0 ? faCheck : faXmark} />
                               </span>
                             </div>
-                            {/* label */}
-                            <span style={{ fontWeight: 700, fontSize: '1rem',
-                              color: sel ? color : 'var(--text)', flex: 1,
-                              textAlign: isRtl ? 'right' : 'left' }}>
+                            <span style={{
+                              fontWeight: 700, fontSize: '1rem', flex: 1,
+                              color: sel ? (i === 0 ? 'var(--tf-true)' : 'var(--tf-false)') : 'var(--text)',
+                              textAlign: isRtl ? 'right' : 'left',
+                            }}>
                               {opt}
                             </span>
-                            {/* pill */}
-                            {sel && (
-                              <span style={{ fontSize: '.72rem', fontWeight: 700, color,
-                                background: `${color}15`, padding: '.2rem .55rem', borderRadius: 99,
-                                border: `1px solid ${color}30`, whiteSpace: 'nowrap',
-                                marginInlineStart: 'auto' }}>
-                                {ar ? 'الإجابة الصحيحة' : 'Correct Answer'}
-                              </span>
-                            )}
+                            {sel && <span className="tf-badge">{ar ? 'الإجابة الصحيحة' : 'Correct Answer'}</span>}
                           </button>
                         );
                       })}
@@ -427,38 +506,88 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                     </div>
                   )}
 
-                  {/* MCQ 4-option inputs */}
+                  {/* MCQ — dynamic options, multi-correct checkboxes */}
                   {qType === 'mcq' && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '.45rem' }}>
-                      {manualOptions.map((opt, i) => (
-                        <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
-                          <div
-                            style={{
-                              width: 28, height: 28, borderRadius: 8, flexShrink: 0,
-                              background: manualCorrect === i ? 'var(--violet-500)' : 'var(--violet-100)',
-                              color: manualCorrect === i ? 'white' : 'var(--violet-600)',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              fontSize: '.75rem', fontWeight: 700, cursor: 'pointer',
-                              border: `1.5px solid ${manualCorrect === i ? 'var(--violet-500)' : 'var(--border)'}`,
-                              transition: 'all .15s',
-                            }}
-                            onClick={() => setManualCorrect(i)}>
-                            {manualCorrect === i ? '✓' : String.fromCharCode(65 + i)}
+                      {manualOptions.map((opt, i) => {
+                        const isCorrect = manualCorrects.includes(i);
+                        return (
+                          <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '.5rem' }}>
+                            {/* Toggle-correct badge */}
+                            <div
+                              title={ar ? 'انقر للتبديل كإجابة صحيحة' : 'Click to toggle as correct'}
+                              style={{
+                                width: 28, height: 28, borderRadius: 8, flexShrink: 0,
+                                background: isCorrect ? 'var(--violet-500)' : 'var(--violet-100)',
+                                color: isCorrect ? 'white' : 'var(--violet-600)',
+                                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                                fontSize: '.75rem', fontWeight: 700, cursor: 'pointer',
+                                border: `1.5px solid ${isCorrect ? 'var(--violet-500)' : 'var(--border)'}`,
+                                transition: 'all .15s', userSelect: 'none',
+                              }}
+                              onClick={() => toggleCorrect(i)}>
+                              {isCorrect ? <FontAwesomeIcon icon={faCheck} /> : String.fromCharCode(65 + i)}
+                            </div>
+
+                            {/* Option text input */}
+                            <input className="input" type="text" value={opt}
+                              onChange={e => { const n = [...manualOptions]; n[i] = e.target.value; setManualOptions(n); }}
+                              placeholder={`${ar ? 'خيار' : 'Option'} ${i + 1}`}
+                              style={{ marginBottom: 0, flex: 1 }} />
+
+                            {/* ✓ label */}
+                            {isCorrect && (
+                              <span style={{ fontSize: '.7rem', color: 'var(--success)', fontWeight: 700,
+                                whiteSpace: 'nowrap', display: 'inline-flex', alignItems: 'center', gap: '.2rem' }}>
+                                <FontAwesomeIcon icon={faCheck} /> {ar ? 'صحيح' : 'Correct'}
+                              </span>
+                            )}
+
+                            {/* Remove button — only when above minimum */}
+                            {manualOptions.length > MIN_OPTIONS && (
+                              <button
+                                type="button"
+                                title={ar ? 'حذف الخيار' : 'Remove option'}
+                                onClick={() => removeOption(i)}
+                                style={{
+                                  background: 'none', border: 'none', cursor: 'pointer',
+                                  color: 'var(--text-muted, var(--muted2))', padding: '.2rem',
+                                  display: 'flex', alignItems: 'center', flexShrink: 0,
+                                }}>
+                                <FontAwesomeIcon icon={faTrash} style={{ fontSize: '.75rem' }} />
+                              </button>
+                            )}
                           </div>
-                          <input className="input" type="text" value={opt}
-                            onChange={e => { const n = [...manualOptions]; n[i] = e.target.value; setManualOptions(n); }}
-                            placeholder={`${ar ? 'خيار' : 'Option'} ${i + 1}`}
-                            style={{ marginBottom: 0 }} />
-                          {manualCorrect === i && (
-                            <span style={{ fontSize: '.7rem', color: 'var(--success)', fontWeight: 700, whiteSpace: 'nowrap' }}>
-                              ✓ {ar ? 'صحيح' : 'Correct'}
-                            </span>
-                          )}
-                        </div>
-                      ))}
-                      <p style={{ fontSize: '.72rem', color: 'var(--muted2)', marginTop: '.3rem',
+                        );
+                      })}
+
+                      {/* Add option button */}
+                      {manualOptions.length < MAX_OPTIONS && (
+                        <button
+                          type="button"
+                          onClick={addOption}
+                          style={{
+                            marginTop: '.2rem', background: 'none',
+                            border: '1.5px dashed var(--border)', borderRadius: 8,
+                            padding: '.4rem .75rem', cursor: 'pointer', color: 'var(--primary)',
+                            fontSize: '.8rem', fontFamily: 'var(--font)', fontWeight: 600,
+                            display: 'inline-flex', alignItems: 'center', gap: '.35rem',
+                            transition: 'all .15s',
+                          }}>
+                          <FontAwesomeIcon icon={faPlus} /> {ar ? 'إضافة خيار' : 'Add Option'}
+                        </button>
+                      )}
+                      {manualOptions.length >= MAX_OPTIONS && (
+                        <p style={{ fontSize: '.72rem', color: 'var(--muted2)', margin: 0 }}>
+                          {ar ? 'وصلت للحد الأقصى للخيارات.' : 'You have reached the maximum number of allowed options.'}
+                        </p>
+                      )}
+
+                      <p style={{ fontSize: '.72rem', color: 'var(--muted2)', marginTop: '.2rem',
                         textAlign: isRtl ? 'right' : 'left' }}>
-                        {ar ? 'انقر على الحرف لتحديد الإجابة الصحيحة' : '← Click a letter to mark the correct answer'}
+                        {ar
+                          ? 'انقر على الحرف لتحديد / إلغاء تحديد الإجابة الصحيحة. يمكن اختيار إجابات متعددة.'
+                          : 'Click a letter to toggle correct answer. Multiple selections allowed.'}
                       </p>
                     </div>
                   )}
@@ -467,7 +596,7 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 {/* Explanation */}
                 <div className="field" style={{ marginBottom: 0 }}>
                   <label className="label" style={{ display: 'flex', alignItems: 'center', gap: '.35rem' }}>
-                    <span style={{ color: 'var(--blush-400,#f07ca0)' }}>💡</span>
+                    <span style={{ color: 'var(--blush-400,#f07ca0)' }}><FontAwesomeIcon icon={faLightbulb} /></span>
                     {ar ? 'التوضيح (اختياري)' : 'Explanation (optional)'}
                   </label>
                   <input className="input" type="text"
@@ -490,10 +619,12 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                       border: `2px dashed ${fileDragOver ? 'var(--sky-500)' : 'var(--border2)'}`,
                       borderRadius: 'var(--radius-lg)', padding: '2.5rem 1.5rem',
                       textAlign: 'center', cursor: 'pointer',
-                      background: fileDragOver ? 'rgba(194,231,254,0.25)' : 'rgba(240,248,255,0.5)',
+                      background: fileDragOver ? 'var(--sky-50)' : 'var(--bg-primary)',
                       transition: 'all .2s',
                     }}>
-                    <div style={{ fontSize: '2.2rem', marginBottom: '.6rem' }}>{fileDragOver ? '📂' : '📄'}</div>
+                    <div style={{ fontSize: '2.2rem', marginBottom: '.6rem' }}>
+                      <FontAwesomeIcon icon={fileDragOver ? faFolderOpen : faFileLines} />
+                    </div>
                     <p style={{ fontWeight: 600, color: 'var(--text)', marginBottom: '.25rem', fontSize: '.9rem' }}>
                       {ar ? 'اسحب الملف أو انقر للاختيار' : 'Drag & drop or click to browse'}
                     </p>
@@ -502,20 +633,22 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                 ) : (
                   <>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '.6rem',
-                      background: 'rgba(194,231,254,0.2)', border: '1.5px solid var(--sky-200)',
+                      background: 'var(--sky-50)', border: '1.5px solid var(--sky-200)',
                       borderRadius: 'var(--radius)', padding: '.7rem 1rem' }}>
-                      <span style={{ fontSize: '1.3rem' }}>📄</span>
+                      <span style={{ fontSize: '1.3rem' }}><FontAwesomeIcon icon={faFileLines} /></span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <p style={{ fontWeight: 600, fontSize: '.85rem', color: 'var(--text)', margin: 0,
                           overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{fileData.name}</p>
                         <p style={{ fontSize: '.72rem', color: 'var(--muted2)', margin: 0 }}>
                           {(fileData.size / 1024).toFixed(0)} KB
                           {fileExtracting && <span style={{ marginInlineStart: '.4rem', color: 'var(--muted)' }}>· {ar ? 'جارٍ الاستخراج…' : 'extracting…'}</span>}
-                          {fileExtractedText && !fileExtracting && <span style={{ marginInlineStart: '.4rem', color: 'var(--success)' }}>· {ar ? 'جاهز ✓' : 'ready ✓'}</span>}
+                          {fileExtractedText && !fileExtracting && <span style={{ marginInlineStart: '.4rem', color: 'var(--success)' }}>· {ar ? 'جاهز' : 'ready'} ✓</span>}
                         </p>
                       </div>
                       <button onClick={() => { setFileData(null); setFileExtractedText(null); setFileQuestions([]); }}
-                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', fontSize: '.9rem' }}>✕</button>
+                        style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--muted)', fontSize: '.9rem' }}>
+                        <FontAwesomeIcon icon={faXmark} />
+                      </button>
                     </div>
                     {fileExtractedText && !fileExtracting && (
                       <div>
@@ -526,7 +659,10 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                             borderRadius: 8, padding: '.25rem .65rem', color: 'var(--violet-700)',
                             fontSize: '.72rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font)',
                             display: 'flex', alignItems: 'center', gap: '.3rem',
-                          }}>{loading ? '⏳' : '✦'} {ar ? 'توليد بالذكاء الاصطناعي' : 'Generate with AI'}</button>
+                          }}>
+                            <FontAwesomeIcon icon={loading ? faHourglassHalf : faWandMagicSparkles} />
+                            {ar ? 'توليد بالذكاء الاصطناعي' : 'Generate with AI'}
+                          </button>
                         </label>
                         <textarea className="input" rows={5} value={fileExtractedText}
                           onChange={e => setFileExtractedText(e.target.value)}
@@ -536,20 +672,21 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                   </>
                 )}
                 {fileQuestions.length > 0 && (
-                  <div style={{ background: 'rgba(197,212,254,0.12)', border: '1.5px solid var(--border)',
+                  <div style={{ background: 'var(--primary-subtle)', border: '1.5px solid var(--border)',
                     borderRadius: 'var(--radius)', padding: '1rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.75rem' }}>
                       <p style={{ fontWeight: 700, fontSize: '.88rem', color: 'var(--text)', margin: 0 }}>
                         {ar ? `${fileQuestions.length} سؤال مستخرج` : `${fileQuestions.length} questions extracted`}
                       </p>
                       <span style={{ background: 'var(--violet-100)', color: 'var(--violet-700)',
-                        borderRadius: 99, padding: '.18rem .6rem', fontSize: '.7rem', fontWeight: 600 }}>
-                        ✓ {ar ? 'جاهز للإضافة' : 'Ready to add'}
+                        borderRadius: 99, padding: '.18rem .6rem', fontSize: '.7rem', fontWeight: 600,
+                        display: 'inline-flex', alignItems: 'center', gap: '.25rem' }}>
+                        <FontAwesomeIcon icon={faCheck} /> {ar ? 'جاهز للإضافة' : 'Ready to add'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', maxHeight: 220, overflowY: 'auto' }}>
                       {fileQuestions.map((q, i) => (
-                        <div key={q.id} style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 10,
+                        <div key={q.id} style={{ background: 'var(--bg-surface)', borderRadius: 10,
                           padding: '.6rem .8rem', border: '1px solid var(--border)' }}>
                           <p style={{ margin: '0 0 .2rem', fontSize: '.83rem', fontWeight: 600, color: 'var(--text)' }}>
                             Q{i + 1}: {q.questionText}
@@ -561,8 +698,9 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                       ))}
                     </div>
                     <button className="btn btn-primary" onClick={() => addAll('file')}
-                      style={{ width: '100%', marginTop: '.75rem', justifyContent: 'center' }}>
-                      ✓ {ar ? 'إضافة جميع الأسئلة' : 'Add All Questions'}
+                      style={{ width: '100%', marginTop: '.75rem', justifyContent: 'center',
+                        display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+                      <FontAwesomeIcon icon={faCheck} /> {ar ? 'إضافة جميع الأسئلة' : 'Add All Questions'}
                     </button>
                   </div>
                 )}
@@ -578,9 +716,11 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                   <div onClick={() => imageInputRef.current?.click()} style={{
                     border: '2px dashed var(--border2)', borderRadius: 'var(--radius-lg)',
                     padding: '2.5rem 1.5rem', textAlign: 'center', cursor: 'pointer',
-                    background: 'rgba(255,245,247,0.5)', transition: 'all .2s',
+                    background: 'var(--bg-primary)', transition: 'all .2s',
                   }}>
-                    <div style={{ fontSize: '2.2rem', marginBottom: '.6rem' }}>🖼️</div>
+                    <div style={{ fontSize: '2.2rem', marginBottom: '.6rem' }}>
+                      <FontAwesomeIcon icon={faImage} />
+                    </div>
                     <p style={{ fontWeight: 600, color: 'var(--text)', marginBottom: '.25rem', fontSize: '.9rem' }}>
                       {ar ? 'انقر لرفع صورة' : 'Click to upload an image'}
                     </p>
@@ -593,10 +733,12 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                         width: '100%', maxHeight: 200, objectFit: 'contain',
                         borderRadius: 'var(--radius)', border: '1.5px solid var(--border)' }} />
                       <button onClick={() => { setImageData(null); setImageExtractedText(null); setImageQuestions([]); }}
-                        style={{ position: 'absolute', top: 8, right: 8, background: 'rgba(255,255,255,0.9)',
+                        style={{ position: 'absolute', top: 8, right: 8, background: 'var(--bg-surface)',
                           border: '1px solid var(--border)', borderRadius: 8, width: 28, height: 28, cursor: 'pointer',
                           display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          color: 'var(--muted)', fontSize: '.8rem' }}>✕</button>
+                          color: 'var(--muted)', fontSize: '.8rem' }}>
+                        <FontAwesomeIcon icon={faXmark} />
+                      </button>
                     </div>
                     {imageExtracting && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: '.5rem',
@@ -614,7 +756,10 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                             borderRadius: 8, padding: '.25rem .65rem', color: 'var(--violet-700)',
                             fontSize: '.72rem', fontWeight: 600, cursor: 'pointer', fontFamily: 'var(--font)',
                             display: 'flex', alignItems: 'center', gap: '.3rem',
-                          }}>{loading ? '⏳' : '✦'} {ar ? 'توليد بالذكاء الاصطناعي' : 'Generate with AI'}</button>
+                          }}>
+                            <FontAwesomeIcon icon={loading ? faHourglassHalf : faWandMagicSparkles} />
+                            {ar ? 'توليد بالذكاء الاصطناعي' : 'Generate with AI'}
+                          </button>
                         </label>
                         <textarea className="input" rows={4} value={imageExtractedText}
                           onChange={e => setImageExtractedText(e.target.value)}
@@ -624,20 +769,21 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                   </>
                 )}
                 {imageQuestions.length > 0 && (
-                  <div style={{ background: 'rgba(255,245,247,0.5)', border: '1.5px solid rgba(240,124,160,.25)',
+                  <div style={{ background: 'var(--blush-50, rgba(255,245,247,0.5))', border: '1.5px solid var(--blush-200, rgba(240,124,160,.25))',
                     borderRadius: 'var(--radius)', padding: '1rem' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '.75rem' }}>
                       <p style={{ fontWeight: 700, fontSize: '.88rem', color: 'var(--text)', margin: 0 }}>
                         {ar ? `${imageQuestions.length} سؤال مستخرج` : `${imageQuestions.length} questions extracted`}
                       </p>
                       <span style={{ background: 'var(--blush-100,#ffeef2)', color: 'var(--blush-600,#c03060)',
-                        borderRadius: 99, padding: '.18rem .6rem', fontSize: '.7rem', fontWeight: 600 }}>
-                        ✓ {ar ? 'جاهز' : 'Ready'}
+                        borderRadius: 99, padding: '.18rem .6rem', fontSize: '.7rem', fontWeight: 600,
+                        display: 'inline-flex', alignItems: 'center', gap: '.25rem' }}>
+                        <FontAwesomeIcon icon={faCheck} /> {ar ? 'جاهز' : 'Ready'}
                       </span>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '.5rem', maxHeight: 200, overflowY: 'auto' }}>
                       {imageQuestions.map((q, i) => (
-                        <div key={q.id} style={{ background: 'rgba(255,255,255,0.7)', borderRadius: 10,
+                        <div key={q.id} style={{ background: 'var(--bg-surface)', borderRadius: 10,
                           padding: '.6rem .8rem', border: '1px solid var(--border)' }}>
                           <p style={{ margin: '0 0 .2rem', fontSize: '.83rem', fontWeight: 600, color: 'var(--text)' }}>
                             Q{i + 1}: {q.questionText}
@@ -649,8 +795,9 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
                       ))}
                     </div>
                     <button className="btn btn-primary" onClick={() => addAll('image')}
-                      style={{ width: '100%', marginTop: '.75rem', justifyContent: 'center' }}>
-                      ✓ {ar ? 'إضافة جميع الأسئلة' : 'Add All Questions'}
+                      style={{ width: '100%', marginTop: '.75rem', justifyContent: 'center',
+                        display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+                      <FontAwesomeIcon icon={faCheck} /> {ar ? 'إضافة جميع الأسئلة' : 'Add All Questions'}
                     </button>
                   </div>
                 )}
@@ -661,13 +808,17 @@ export default function AddQuestionModal({ isOpen, onClose, onAdd, questionCount
           {/* Footer */}
           <div style={{ display: 'flex', gap: '.6rem', justifyContent: 'flex-end',
             padding: '1rem 1.5rem', borderTop: '1px solid var(--border)',
-            background: 'rgba(197,212,254,0.06)' }}>
+            background: 'var(--primary-subtle)' }}>
             <button className="btn btn-ghost" onClick={() => { resetForm(); onClose(); }}>
               {ar ? 'إلغاء' : 'Cancel'}
             </button>
             {tab === 'manual' && (
-              <button className="btn btn-primary" onClick={addManualQuestion} disabled={loading}>
-                <span>✦</span> {ar ? 'إضافة السؤال' : 'Add Question'}
+              <button className="btn btn-primary" onClick={addManualQuestion}
+                disabled={loading || manualImageUploading}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '.4rem' }}>
+                {manualImageUploading
+                  ? <><FontAwesomeIcon icon={faHourglassHalf} /> {ar ? 'يرفع الصورة…' : 'Uploading image…'}</>
+                  : <><FontAwesomeIcon icon={faWandMagicSparkles} /> {ar ? 'إضافة السؤال' : 'Add Question'}</>}
               </button>
             )}
           </div>

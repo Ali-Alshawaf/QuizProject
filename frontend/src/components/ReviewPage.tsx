@@ -1,14 +1,24 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import type { AttemptResult } from '../types';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
+import {
+  faCheck, faXmark, faLightbulb, faArrowLeft, faRotate, faFire,
+} from '@fortawesome/free-solid-svg-icons';
+import { WrongAnswersRunner } from './WrongAnswersRunner';
+import { WeakTopicsAnalysis } from './WeakTopicsAnalysis';
+import { isOptionCorrect } from '../utils/answers';
 
-export function ReviewPage({ result, quizTitle, onRetake }:
-  { result: AttemptResult; quizTitle: string; onRetake: () => void }) {
+export function ReviewPage({ result, quizTitle, onRetake, showAnswers = true }:
+  { result: AttemptResult; quizTitle: string; onRetake: () => void; showAnswers?: boolean }) {
   const navigate = useNavigate();
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
   const { score, correct, total, review } = result;
+  const [wrongAnswersMode, setWrongAnswersMode] = useState(false);
 
   const grade   = score >= 90 ? 'A' : score >= 80 ? 'B' : score >= 70 ? 'C' : score >= 60 ? 'D' : 'F';
   const skipped = review.filter(r => r.selectedAnswer === null).length;
@@ -18,8 +28,35 @@ export function ReviewPage({ result, quizTitle, onRetake }:
     score >= 70
       ? { color: 'var(--sky-700)',   bg: 'var(--sky-100)',   border: 'var(--sky-300)',   glow: 'rgba(91,180,245,.18)' }
       : score >= 50
-      ? { color: '#92400e',          bg: '#fef3c7',          border: '#fde68a',          glow: 'rgba(245,158,11,.15)' }
+      ? { color: 'var(--amber-700)', bg: 'var(--amber-50)',  border: 'var(--amber-200)', glow: 'rgba(245,158,11,.15)' }
       : { color: 'var(--blush-600)', bg: 'var(--blush-100)', border: 'var(--blush-300)', glow: 'rgba(240,124,160,.18)' };
+
+  const wrongItems = review.filter(r => !r.isCorrect);
+
+  /* ── Wrong answers mode ── */
+  if (wrongAnswersMode) {
+    if (wrongItems.length === 0) {
+      return (
+        <div className="page" dir={isRtl ? 'rtl' : 'ltr'}>
+          <div style={{ maxWidth: 560, margin: '4rem auto', textAlign: 'center' }}>
+            <p style={{ fontSize: '1.1rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
+              {tr.noWrongAnswers}
+            </p>
+            <button className="btn btn-primary" onClick={() => setWrongAnswersMode(false)}>
+              {tr.backToResults}
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <WrongAnswersRunner
+        wrongQuestions={wrongItems}
+        quizTitle={quizTitle}
+        onBack={() => setWrongAnswersMode(false)}
+      />
+    );
+  }
 
   return (
     <div className="page" dir={isRtl ? 'rtl' : 'ltr'}>
@@ -30,9 +67,9 @@ export function ReviewPage({ result, quizTitle, onRetake }:
           background: 'linear-gradient(135deg, var(--violet-50) 0%, var(--sky-50) 100%)',
           border: '1.5px solid var(--border)',
           borderRadius: 'var(--radius-lg)',
-          padding: '2.5rem 2rem',
+          padding: 'clamp(1.5rem, 5vw, 2.5rem) clamp(1rem, 4vw, 2rem)',
           textAlign: 'center',
-          marginBottom: '2rem',
+          marginBottom: '1.5rem',
           boxShadow: `var(--shadow), 0 0 0 4px ${scoreStyle.glow}`,
           position: 'relative',
           overflow: 'hidden',
@@ -41,12 +78,12 @@ export function ReviewPage({ result, quizTitle, onRetake }:
           <div style={{
             position: 'absolute', top: -40, right: -40, width: 180, height: 180,
             borderRadius: '50%', pointerEvents: 'none',
-            background: 'radial-gradient(circle, rgba(197,212,254,.4) 0%, transparent 70%)',
+            background: 'radial-gradient(circle, var(--primary-subtle) 0%, transparent 70%)',
           }} />
           <div style={{
             position: 'absolute', bottom: -30, left: -30, width: 140, height: 140,
             borderRadius: '50%', pointerEvents: 'none',
-            background: 'radial-gradient(circle, rgba(255,179,198,.25) 0%, transparent 70%)',
+            background: 'radial-gradient(circle, var(--blush-100, rgba(255,179,198,.25)) 0%, transparent 70%)',
           }} />
 
           {/* Quiz title */}
@@ -82,37 +119,41 @@ export function ReviewPage({ result, quizTitle, onRetake }:
             {/* Correct */}
             <div style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center',
-              background: 'rgba(194,231,254,0.35)', border: '1.5px solid var(--sky-300)',
+              background: 'var(--sky-50)', border: '1.5px solid var(--sky-300)',
               borderRadius: 12, padding: '.6rem 1.1rem', minWidth: 80,
             }}>
               <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--sky-700)', lineHeight: 1 }}>
                 {correct}
               </span>
               <span style={{ fontSize: '.68rem', fontWeight: 600, color: 'var(--sky-600)',
-                marginTop: '.2rem', letterSpacing: '.04em' }}>
-                {lang === 'ar' ? '✓ صحيح' : '✓ Correct'}
+                marginTop: '.2rem', letterSpacing: '.04em',
+                display: 'flex', alignItems: 'center', gap: '.25rem' }}>
+                <FontAwesomeIcon icon={faCheck} />
+                {lang === 'ar' ? 'صحيح' : 'Correct'}
               </span>
             </div>
 
             {/* Wrong */}
             <div style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center',
-              background: 'rgba(255,179,198,0.25)', border: '1.5px solid var(--blush-300)',
+              background: 'var(--blush-50, rgba(255,179,198,.18))', border: '1.5px solid var(--blush-300)',
               borderRadius: 12, padding: '.6rem 1.1rem', minWidth: 80,
             }}>
               <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--blush-600)', lineHeight: 1 }}>
                 {wrong}
               </span>
               <span style={{ fontSize: '.68rem', fontWeight: 600, color: 'var(--blush-500)',
-                marginTop: '.2rem', letterSpacing: '.04em' }}>
-                {lang === 'ar' ? '✗ خطأ' : '✗ Wrong'}
+                marginTop: '.2rem', letterSpacing: '.04em',
+                display: 'flex', alignItems: 'center', gap: '.25rem' }}>
+                <FontAwesomeIcon icon={faXmark} />
+                {lang === 'ar' ? 'خطأ' : 'Wrong'}
               </span>
             </div>
 
             {/* Skipped */}
             <div style={{
               display: 'flex', flexDirection: 'column', alignItems: 'center',
-              background: 'rgba(163,180,253,0.15)', border: '1.5px solid var(--border2)',
+              background: 'var(--primary-subtle)', border: '1.5px solid var(--border2)',
               borderRadius: 12, padding: '.6rem 1.1rem', minWidth: 80,
             }}>
               <span style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--muted)', lineHeight: 1 }}>
@@ -135,7 +176,7 @@ export function ReviewPage({ result, quizTitle, onRetake }:
               background: score >= 70
                 ? 'linear-gradient(90deg, var(--sky-400), var(--violet-500))'
                 : score >= 50
-                ? 'linear-gradient(90deg, #fbbf24, #f59e0b)'
+                ? 'linear-gradient(90deg, var(--amber-400), var(--amber-500))'
                 : 'linear-gradient(90deg, var(--blush-400), var(--blush-600))',
               transition: 'width .8s ease',
             }} />
@@ -143,14 +184,41 @@ export function ReviewPage({ result, quizTitle, onRetake }:
 
           {/* Actions */}
           <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center', flexWrap: 'wrap' }}>
-            <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>
-              ← {tr.backDashboard}
+            <button className="btn btn-primary" onClick={() => navigate('/quizzes')}
+              style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+              <FontAwesomeIcon icon={faArrowLeft} /> {tr.backDashboard}
             </button>
-            <button className="btn btn-ghost" onClick={onRetake}>
-              ↺ {tr.retake}
+            <button className="btn btn-ghost" onClick={onRetake}
+              style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+              <FontAwesomeIcon icon={faRotate} /> {tr.retake}
             </button>
+            {wrongItems.length > 0 && (
+              <button
+                onClick={() => setWrongAnswersMode(true)}
+                style={{
+                  display: 'flex', alignItems: 'center', gap: '.4rem',
+                  background: 'linear-gradient(135deg, var(--rose-500), var(--violet-600))',
+                  color: 'white', border: 'none', borderRadius: 10,
+                  padding: '.55rem 1.1rem', fontSize: '.85rem', fontWeight: 700,
+                  cursor: 'pointer', fontFamily: 'var(--font)',
+                  boxShadow: '0 4px 12px rgba(244,63,94,.28)',
+                }}
+              >
+                <FontAwesomeIcon icon={faFire} />
+                {tr.retryIncorrect}
+                <span style={{
+                  background: 'rgba(255,255,255,.25)', borderRadius: 99,
+                  padding: '.1rem .45rem', fontSize: '.72rem', fontWeight: 800,
+                }}>
+                  {wrongItems.length}
+                </span>
+              </button>
+            )}
           </div>
         </div>
+
+        {/* ── Weak Topics Analysis ── */}
+        <WeakTopicsAnalysis attemptId={result.attemptId} wrongCount={wrongItems.length} />
 
         {/* ── Section title ── */}
         <p style={{
@@ -167,7 +235,11 @@ export function ReviewPage({ result, quizTitle, onRetake }:
           const isWrong    = !isSkipped && !item.isCorrect;
 
           const cardBorder = isCorrect2 ? 'var(--sky-400)' : isWrong ? 'var(--blush-400)' : 'var(--border2)';
-          const cardBg     = isCorrect2 ? 'rgba(194,231,254,0.08)' : isWrong ? 'rgba(255,179,198,0.08)' : 'rgba(255,255,255,0.6)';
+          const cardBg     = isCorrect2
+            ? 'color-mix(in srgb, var(--sky-300) 8%, transparent)'
+            : isWrong
+            ? 'color-mix(in srgb, var(--blush-300) 8%, transparent)'
+            : 'var(--bg-surface)';
 
           return (
             <div key={item.questionId} style={{
@@ -181,12 +253,13 @@ export function ReviewPage({ result, quizTitle, onRetake }:
                 <span style={{ fontSize: '.72rem', fontWeight: 700, color: 'var(--muted)', letterSpacing: '.05em' }}>
                   Q{i + 1}
                 </span>
-                <span className={isSkipped ? 'badge badge-muted' : isCorrect2 ? 'badge badge-green' : 'badge badge-danger'}>
+                <span className={isSkipped ? 'badge badge-muted' : isCorrect2 ? 'badge badge-green' : 'badge badge-danger'}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '.3rem' }}>
                   {isSkipped
                     ? (lang === 'ar' ? '— تخطى' : '— Skipped')
                     : isCorrect2
-                    ? `✓ ${tr.correctLabel}`
-                    : `✗ ${tr.wrongLabel}`}
+                    ? <><FontAwesomeIcon icon={faCheck} /> {tr.correctLabel}</>
+                    : <><FontAwesomeIcon icon={faXmark} /> {tr.wrongLabel}</>}
                 </span>
               </div>
 
@@ -198,17 +271,19 @@ export function ReviewPage({ result, quizTitle, onRetake }:
               {/* Options */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '.35rem' }}>
                 {item.options.map(opt => {
-                  const isRight  = opt === item.correctAnswer;
+                  const isRight  = isOptionCorrect(opt, item.correctAnswer);
                   const isChosen = opt === item.selectedAnswer;
 
-                  let bg      = 'rgba(255,255,255,0.5)';
+                  let bg      = 'var(--bg-surface)';
                   let border2 = 'var(--border)';
                   let color   = 'var(--muted)';
-                  let label   = '';
+                  let labelText = '';
+                  let labelIcon: IconDefinition | null = null;
 
-                  if (isRight)              { bg = 'rgba(194,231,254,0.35)';  border2 = 'var(--sky-400)';   color = 'var(--sky-800)';   label = `✓ ${tr.correctLabel}`; }
-                  if (isChosen && !isRight) { bg = 'rgba(255,179,198,0.25)';  border2 = 'var(--blush-400)'; color = 'var(--blush-600)'; label = `✗ ${tr.yourAnswer}`;   }
-                  if (isChosen && isRight)  { bg = 'rgba(194,231,254,0.45)';  border2 = 'var(--sky-500)';   color = 'var(--sky-800)';   label = `✓ ${tr.correctLabel}`; }
+                  if (showAnswers && isRight)              { bg = 'var(--sky-50)';   border2 = 'var(--sky-400)';   color = 'var(--sky-800)';   labelText = tr.correctLabel; labelIcon = faCheck; }
+                  if (isChosen && (!showAnswers || !isRight)) { bg = 'var(--blush-50, rgba(255,179,198,.18))'; border2 = 'var(--blush-400)'; color = 'var(--blush-600)'; labelText = tr.yourAnswer; labelIcon = faXmark; }
+                  if (showAnswers && isChosen && isRight)  { bg = 'var(--sky-100)';  border2 = 'var(--sky-500)';   color = 'var(--sky-800)';   labelText = tr.correctLabel; labelIcon = faCheck; }
+                  if (!showAnswers && isChosen && isRight) { bg = 'var(--sky-100)';  border2 = 'var(--sky-500)';   color = 'var(--sky-800)';   labelText = tr.yourAnswer;   labelIcon = faCheck; }
 
                   return (
                     <div key={opt} style={{
@@ -217,9 +292,10 @@ export function ReviewPage({ result, quizTitle, onRetake }:
                       border: `1.5px solid ${border2}`, background: bg, color, fontSize: '.85rem',
                     }}>
                       <span style={{ fontWeight: isRight || isChosen ? 600 : 400 }}>{opt}</span>
-                      {label && (
-                        <span style={{ fontSize: '.7rem', fontWeight: 700, flexShrink: 0, marginInlineStart: '.5rem' }}>
-                          {label}
+                      {labelIcon && (
+                        <span style={{ fontSize: '.7rem', fontWeight: 700, flexShrink: 0,
+                          marginInlineStart: '.5rem', display: 'inline-flex', alignItems: 'center', gap: '.25rem' }}>
+                          <FontAwesomeIcon icon={labelIcon} /> {labelText}
                         </span>
                       )}
                     </div>
@@ -228,13 +304,16 @@ export function ReviewPage({ result, quizTitle, onRetake }:
               </div>
 
               {/* Explanation */}
-              {item.explanation && (
+              {showAnswers && item.explanation && (
                 <div style={{
                   marginTop: '.9rem', padding: '.75rem 1rem',
-                  background: 'rgba(197,212,254,0.2)', border: '1px solid var(--violet-300)',
+                  background: 'var(--primary-subtle)', border: '1px solid var(--violet-300)',
                   borderRadius: 10, fontSize: '.82rem', lineHeight: 1.7, color: 'var(--text2)',
                 }}>
-                  <span style={{ color: 'var(--violet-600)', fontWeight: 700 }}>💡 {tr.explanation2}: </span>
+                  <span style={{ color: 'var(--violet-600)', fontWeight: 700,
+                    display: 'inline-flex', alignItems: 'center', gap: '.3rem' }}>
+                    <FontAwesomeIcon icon={faLightbulb} /> {tr.explanation2}:{' '}
+                  </span>
                   {item.explanation}
                 </div>
               )}
@@ -245,8 +324,14 @@ export function ReviewPage({ result, quizTitle, onRetake }:
         {/* ── Bottom CTA ── */}
         <div style={{ display: 'flex', gap: '.75rem', justifyContent: 'center',
           padding: '1.5rem 0 .5rem', flexWrap: 'wrap' }}>
-          <button className="btn btn-primary" onClick={() => navigate('/quizzes')}>← {tr.backDashboard}</button>
-          <button className="btn btn-ghost"   onClick={() => window.location.reload()}>↺ {tr.retake}</button>
+          <button className="btn btn-primary" onClick={() => navigate('/quizzes')}
+            style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+            <FontAwesomeIcon icon={faArrowLeft} /> {tr.backDashboard}
+          </button>
+          <button className="btn btn-ghost" onClick={() => window.location.reload()}
+            style={{ display: 'flex', alignItems: 'center', gap: '.4rem' }}>
+            <FontAwesomeIcon icon={faRotate} /> {tr.retake}
+          </button>
         </div>
 
       </div>

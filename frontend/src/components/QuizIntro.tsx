@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
-// import ShareQuizModal from './ShareQuizModal';
 import { attemptApi } from '../services/api';
 import { useLang } from '../context/LangContext';
 import { useT } from '../i18n/translations';
 import type { QuizDetail } from '../types';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faBullseye, faClock, faShieldHalved, faCircleQuestion, faArrowRight, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 
 interface QuizIntroProps {
   quiz: QuizDetail;
@@ -11,11 +12,10 @@ interface QuizIntroProps {
 }
 
 export function QuizIntro({ quiz, onStart }: QuizIntroProps) {
-  const { questions, timeLimitSeconds, title, id, isPublic, maxAttempts } = quiz;
+  const { questions, timeLimitSeconds, title, id } = quiz;
   const { lang, isRtl } = useLang();
   const tr = useT(lang);
   const ar = lang === 'ar';
-  const [showShareModal, setShowShareModal] = useState(false);
   const [canStart, setCanStart] = useState<boolean | null>(null);
   const [startInfo, setStartInfo] = useState<{ currentAttempts?: number; maxAttempts?: number } | null>(null);
 
@@ -28,120 +28,166 @@ export function QuizIntro({ quiz, onStart }: QuizIntroProps) {
     }).catch(() => setCanStart(false));
   }, [id]);
 
-  const renderStartButton = () => {
-    if (canStart === null) {
-      return (
-        <button className="btn btn-primary" disabled style={{ width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700, borderRadius: 12 }}>
-          {ar ? 'جاري التحقق...' : 'Checking...'}
-        </button>
-      );
-    }
+  return (
+    <div
+      dir={isRtl ? 'rtl' : 'ltr'}
+      className="modal-panel"
+      style={{
+        width: '100%',
+        maxWidth: 520,
+        margin: 'auto',
+        flexShrink: 0,
+        animation: 'fadeUp .35s cubic-bezier(.22,.68,0,1.2) both',
+      }}
+    >
+      {/* Header band */}
+      <div style={{
+        background: 'linear-gradient(135deg, var(--primary-hover) 0%, var(--violet-600) 100%)',
+        padding: '2rem 2rem 1.75rem',
+        textAlign: 'center',
+        position: 'relative',
+      }}>
+        {/* Icon */}
+        <div style={{
+          width: 64, height: 64, borderRadius: '50%',
+          background: 'rgba(255,255,255,.18)',
+          border: '2px solid rgba(255,255,255,.35)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: '1.6rem', margin: '0 auto 1rem',
+          color: 'white',
+        }}>
+          <FontAwesomeIcon icon={faBullseye} />
+        </div>
 
-    if (!canStart) {
-      return (
-        <div style={{ width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700, borderRadius: 12, background: '#fee2e2', color: '#dc2626', border: '1px solid #fecaca', textAlign: 'center' }}>
-          {startInfo ? (
-            ar ? `لقد وصلت إلى الحد الأقصى (${startInfo.currentAttempts}/${startInfo.maxAttempts})` : `Max attempts reached (${startInfo.currentAttempts}/${startInfo.maxAttempts})`
-          ) : (
-            ar ? 'لا يمكنك البدء بهذا الاختبار' : 'Cannot start this quiz'
+        {/* Title */}
+        <h2 style={{
+          fontWeight: 800,
+          fontSize: 'clamp(1.15rem, 4vw, 1.4rem)',
+          color: 'white',
+          margin: '0 0 1rem',
+          lineHeight: 1.4,
+          letterSpacing: isRtl ? '.01em' : '-.02em',
+        }}>
+          {title}
+        </h2>
+
+        {/* Stat badges */}
+        <div style={{ display: 'flex', justifyContent: 'center', gap: '.5rem', flexWrap: 'wrap' }}>
+          <span style={{
+            display: 'inline-flex', alignItems: 'center', gap: '.35rem',
+            background: 'rgba(255,255,255,.2)',
+            color: 'white',
+            padding: '.3rem .85rem', borderRadius: 99,
+            fontSize: '.78rem', fontWeight: 700,
+            border: '1px solid rgba(255,255,255,.25)',
+          }}>
+            <FontAwesomeIcon icon={faCircleQuestion} />
+            {questions.length} {tr.questions}
+          </span>
+
+          {timeLimitSeconds && (
+            <span style={{
+              display: 'inline-flex', alignItems: 'center', gap: '.35rem',
+              background: 'rgba(255,255,255,.2)',
+              color: 'white',
+              padding: '.3rem .85rem', borderRadius: 99,
+              fontSize: '.78rem', fontWeight: 700,
+              border: '1px solid rgba(255,255,255,.25)',
+            }}>
+              <FontAwesomeIcon icon={faClock} />
+              {Math.floor(timeLimitSeconds / 60)}{ar ? ' دقيقة' : ' min'}
+            </span>
           )}
         </div>
-      );
-    }
+      </div>
 
-    return (
-      <button
-        className="btn btn-primary"
-        style={{
-          width: '100%', padding: '.9rem', fontSize: '1rem', fontWeight: 700,
-          borderRadius: 12, background: 'linear-gradient(135deg, #4f5dc0, #7c3aed)',
-          border: 'none', boxShadow: '0 4px 16px rgba(79,93,192,.35)',
-          transition: 'transform .15s, box-shadow .15s',
-        }}
-        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(-2px)'; }}
-        onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.transform = 'translateY(0)'; }}
-        onClick={onStart}
-      >
-        {tr.startQuiz} {isRtl ? '←' : '→'}
-      </button>
-    );
-  };
+      {/* Body */}
+      <div style={{ padding: '1.5rem 1.75rem 1.75rem' }}>
 
-  return (
-    <>
-      <style>{`
-        @keyframes fadeUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to   { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes pulse-soft {
-          0%, 100% { transform: scale(1); }
-          50%       { transform: scale(1.05); }
-        }
-      `}</style>
-      <div dir={isRtl ? 'rtl' : 'ltr'}
-        style={{
-          width: 600, height: 600, textAlign: 'center', padding: '2.5rem 2rem',
-          background: 'rgba(255,255,255,.95)', backdropFilter: 'blur(16px)',
-          borderRadius: 24, border: '1px solid rgba(79,93,192,.12)',
-          boxShadow: '0 8px 48px rgba(79,93,192,.14)',
-          animation: 'fadeUp .4s ease both',
-          overflow: 'auto',
+        {/* Rules */}
+        <div style={{
+          background: 'var(--primary-subtle)',
+          borderRadius: 14,
+          padding: '1rem 1.25rem',
+          marginBottom: '1.5rem',
+          border: '1px solid var(--quiz-border)',
         }}>
-          {/* Icon */}
-          <div style={{
-            width: 72, height: 72, borderRadius: '50%',
-            background: 'linear-gradient(135deg, #4f5dc0, #7c3aed)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '2rem', margin: '0 auto 1.25rem',
-            boxShadow: '0 8px 24px rgba(79,93,192,.3)',
-            animation: 'pulse-soft 3s ease-in-out infinite',
-          }}>🎯</div>
-
-          <h2 style={{ fontWeight: 800, fontSize: '1.5rem', marginBottom: '.5rem',
-            color: '#1e2a5e', letterSpacing: '-.02em' }}>{title}</h2>
-
-          {/* Stats row */}
-          <div style={{ display: 'flex', justifyContent: 'center', gap: '.6rem', flexWrap: 'wrap', marginBottom: '1.75rem' }}>
-            <span style={{
-              background: 'rgba(79,93,192,.1)', color: '#4f5dc0',
-              padding: '.3rem .85rem', borderRadius: 99, fontSize: '.8rem', fontWeight: 700,
-              border: '1px solid rgba(79,93,192,.2)',
-            }}>📝 {questions.length} {tr.questions}</span>
-            {timeLimitSeconds && (
-              <span style={{
-                background: 'rgba(234,179,8,.1)', color: '#b45309',
-                padding: '.3rem .85rem', borderRadius: 99, fontSize: '.8rem', fontWeight: 700,
-                border: '1px solid rgba(234,179,8,.25)',
-              }}>⏱ {Math.floor(timeLimitSeconds / 60)}{ar ? ' دقيقة' : ' min'}</span>
-            )}
-          </div>
-
-          {/* Rules */}
-          <div style={{
-            background: 'rgba(79,93,192,.04)', borderRadius: 14,
-            padding: '1rem 1.25rem', textAlign: isRtl ? 'right' : 'left',
-            marginBottom: '1.75rem', border: '1px solid rgba(79,93,192,.1)',
+          <p style={{
+            fontWeight: 700,
+            fontSize: '.82rem',
+            color: 'var(--primary-hover)',
+            marginBottom: '.6rem',
+            display: 'flex', alignItems: 'center', gap: '.45rem',
+            textAlign: isRtl ? 'right' : 'left',
           }}>
-            <p style={{ fontWeight: 700, marginBottom: '.6rem', color: '#1e2a5e', fontSize: '.88rem' }}>
-              📋 {tr.rules}
+            <FontAwesomeIcon icon={faShieldHalved} />
+            {tr.rules}
+          </p>
+          {[tr.rule1, tr.rule2, tr.rule3, ...(timeLimitSeconds ? [tr.rule4] : [])].map((r, i) => (
+            <p key={i} style={{
+              color: 'var(--quiz-sub-color)',
+              fontSize: '.82rem',
+              lineHeight: 1.65,
+              marginTop: '.3rem',
+              display: 'flex', gap: '.5rem', alignItems: 'flex-start',
+              textAlign: isRtl ? 'right' : 'left',
+            }}>
+              <span style={{ color: 'var(--primary-hover)', flexShrink: 0, fontSize: '.7rem', marginTop: '.25rem' }}>●</span>
+              <span>{r}</span>
             </p>
-            {[tr.rule1, tr.rule2, tr.rule3, ...(timeLimitSeconds ? [tr.rule4] : [])].map((r, i) => (
-              <p key={i} style={{ color: '#5a6a9a', marginTop: '.3rem', fontSize: '.83rem', lineHeight: 1.6 }}>
-                {'•'} {r}
-              </p>
-            ))}
-          </div>
-
-          {renderStartButton()}
-
-          {/* <button className="btn btn-soft"
-            style={{ width: '100%', padding: '.9rem', fontSize: '.9rem', marginTop: '.75rem', borderRadius: 12 }}
-            onClick={() => setShowShareModal(true)}>
-            🔗 {ar ? 'مشاركة الاختبار' : 'Share Quiz'}
-          </button> */}
+          ))}
         </div>
-        {/* <ShareQuizModal isOpen={showShareModal} onClose={() => setShowShareModal(false)} quizId={id} quizTitle={title} isPublic={isPublic} /> */}
-      </>
-    );
-  }
+
+        {/* Loading state */}
+        {canStart === null && (
+          <button
+            className="btn btn-primary"
+            disabled
+            style={{
+              width: '100%', padding: '1rem',
+              fontSize: '.95rem', fontWeight: 700,
+              borderRadius: 14, border: 'none',
+              opacity: 0.6, cursor: 'not-allowed',
+            }}
+          >
+            {ar ? 'جاري التحقق...' : 'Checking...'}
+          </button>
+        )}
+
+        {/* Cannot start */}
+        {canStart === false && (
+          <div className="alert alert-error" style={{
+            width: '100%', padding: '1rem',
+            fontSize: '.9rem', fontWeight: 700,
+            borderRadius: 14, textAlign: 'center',
+          }}>
+            {startInfo
+              ? (ar ? `لقد وصلت إلى الحد الأقصى (${startInfo.currentAttempts}/${startInfo.maxAttempts})` : `Max attempts reached (${startInfo.currentAttempts}/${startInfo.maxAttempts})`)
+              : (ar ? 'لا يمكنك البدء بهذا الاختبار' : 'Cannot start this quiz')}
+          </div>
+        )}
+
+        {/* Start button */}
+        {canStart === true && (
+          <button
+            className="btn btn-primary"
+            onClick={onStart}
+            style={{
+              width: '100%', padding: '1rem',
+              fontSize: '.95rem', fontWeight: 700,
+              borderRadius: 14, border: 'none',
+              background: 'linear-gradient(135deg, var(--primary-hover), var(--violet-600))',
+              boxShadow: '0 6px 20px rgba(79,93,192,.35)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '.6rem',
+              cursor: 'pointer',
+              transition: 'transform .15s, box-shadow .15s',
+            }}
+          >
+            <span>{tr.startQuiz}</span>
+            <FontAwesomeIcon icon={isRtl ? faArrowLeft : faArrowRight} />
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
